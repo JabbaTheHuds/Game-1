@@ -35,6 +35,7 @@ const GradeShader = {
 };
 import { sfx, initAudio, setGrind } from './audio.js';
 
+const SCORCH = new THREE.Color('#2a2420');
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -161,6 +162,13 @@ export class Game {
     const disc = mesh(cyl(0.13, 0.13, 0.012, 24), std('#cfd3d6', 0.2, 0.95), 0.07, 0.02, -0.24, cut); disc.rotation.z = Math.PI / 2;
     cut.rotation.y = 0.1;
     hammer.rotation.x = rh.rotation.x = -0.3;
+    // work glove gripping whichever tool is out
+    const glove = new THREE.Group(); glove.position.set(0.02, -0.12, 0.04);
+    mesh(rbox(0.13, 0.15, 0.11, 0.04), std('#d9772f', 0.85), 0, 0, 0, glove);
+    mesh(rbox(0.12, 0.1, 0.12, 0.03), std('#3a3d40', 0.9), 0, -0.1, 0.01, glove);
+    mesh(rbox(0.05, 0.08, 0.05, 0.02), std('#d9772f', 0.85), -0.075, 0.02, 0.03, glove).rotation.z = 0.5;
+    for (const k of [hammer, rh]) { const gl = glove.clone(); k.add(gl); }
+    const cg = glove.clone(); cg.position.set(0, -0.12, 0.1); cut.add(cg);
     vm.add(hammer, rh, cut);
     this.vm = { root: vm, hammer, rhammer: rh, cutter: cut, disc };
     const beamGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
@@ -653,6 +661,13 @@ export class Game {
 
   damage(e, dmg, point) {
     e.hp -= dmg; e.punch = 1; this.ui.hitMarker();
+    // per-object materials on first hit, so it can flash and scorch on its own
+    if (!e.mats) {
+      e.mats = [];
+      e.mesh.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) { o.material = o.material.clone(); e.mats.push({ m: o.material, c: o.material.color.clone() }); } });
+    }
+    const wear = 1 - Math.max(0, e.hp) / e.def.hp;
+    for (const { m, c } of e.mats) { m.color.copy(c).lerp(SCORCH, wear * 0.45); m.emissive.set('#fff1d6'); m.emissiveIntensity = 0.6; }
     this.camera.getWorldDirection(tmpV);
     const imp = new CANNON.Vec3(tmpV.x, tmpV.y + 0.3, tmpV.z).scale(Math.min(3, dmg * 0.25));
     e.body.applyImpulse(imp, new CANNON.Vec3(point.x, point.y, point.z));
@@ -705,6 +720,7 @@ export class Game {
     }
     for (const t of this.treasures.slice()) {
       t.age += dt; t.mesh.rotation.y += dt * 2;
+      if (Math.random() < dt * 5) this.burst(tmpV2.set(t.body.position.x + rand(-0.15, 0.15), t.body.position.y + rand(0.05, 0.3), t.body.position.z + rand(-0.15, 0.15)), 1, null, 0.8, 0.5);
       if (t.age < 0.8) continue;
       const b = t.body; if (Math.hypot(p.x - b.position.x, p.z - b.position.z) < 1.4 && Math.abs(p.y + 0.8 - b.position.y) < 2.2) this.collectTreasure(t);
     }
@@ -889,7 +905,10 @@ export class Game {
       const b = e.body;
       e.mesh.position.set(b.position.x, b.position.y, b.position.z);
       if (e.kind !== 'treasure') e.mesh.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
-      if (e.punch) { e.punch = Math.max(0, e.punch - dt * 6); e.mesh.scale.setScalar(1 + Math.sin(e.punch * Math.PI) * 0.08); }
+      if (e.punch) {
+        e.punch = Math.max(0, e.punch - dt * 6); e.mesh.scale.setScalar(1 + Math.sin(e.punch * Math.PI) * 0.08);
+        if (e.mats) for (const { m } of e.mats) m.emissiveIntensity = e.punch * 0.6;
+      }
       if (b.position.y < -5) { b.position.set(0, 2, 0); b.velocity.setZero(); }
     }
     for (const p of this.particles) if (p.life > 0) {
