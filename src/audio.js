@@ -51,6 +51,7 @@ export const sfx = {
   treasure() { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.35, 'triangle', 0.12, 1, i * 0.09)); },
   radio() { noise(0.25, 2000, 0.5, 0.06); tone(1046, 0.08, 'sine', 0.06, 1, 0.22); },
   door() { noise(1.6, 220, 0.4, 0.25, 'lowpass'); tone(60, 1.4, 'sawtooth', 0.05); },
+  beep() { tone(1046, 0.22, 'square', 0.05); },
   place() { tone(200, 0.12, 'square', 0.1, 0.6); noise(0.1, 500, 1, 0.2); },
   shred() { noise(0.4, 350, 0.9, 0.35, 'lowpass'); noise(0.3, 2400, 4, 0.1); },
 };

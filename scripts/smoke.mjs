@@ -10,13 +10,13 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error' && !/fonts|ERR_|net::/.test(m.text())) errors.push(m.text()); });
 await page.goto('file://' + resolve('dist/index.html'));
-await page.waitForTimeout(1500);
-if (shots) await page.screenshot({ path: `${shots}/1-title.png` });
+await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
+if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/1-title.png` }); }
 await page.click('#btnNew');
 const ok = (cond, msg) => { if (!cond) { errors.push('FAIL: ' + msg); console.log('FAIL', msg); } else console.log('ok  ', msg); };
 // Step the game manually so the test does not depend on headless frame rate.
 const step = (secs) => page.evaluate((secs) => { const g = window.__game; g.hold = true; g.noRender = true; for (let i = 0; i < secs * 30; i++) g.update(1 / 30); g.noRender = false; }, secs);
-await step(9);
+await step(16);
 let r = await page.evaluate(() => ({ objs: window.__game.ents.length, cash: window.__game.s.cash }));
 ok(r.objs >= 30, `first shipment delivered ${r.objs} objects`);
 ok(r.cash === 250, 'starts with $250');
@@ -86,7 +86,7 @@ ok(r > 0, `bulk chute paid $${r}`);
 
 // Save and reload: money and machines persist.
 const before = await page.evaluate(() => { const g = window.__game; g.save(); return { cash: g.s.cash, machines: g.s.machines.length, objs: g.ents.length + g.spawnQueue.length }; });
-await page.reload(); await page.waitForTimeout(1200);
+await page.reload(); await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
 await page.click('#btnContinue');
 await page.evaluate(() => { window.__game.hold = true; });
 r = await page.evaluate(() => ({ cash: window.__game.s.cash, machines: window.__game.machines.length, objs: window.__game.ents.length }));

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import * as TX from './textures.js';
 import { mesh, rbox, box, cyl, std, mat } from './models.js';
+import { model } from './assets.js';
 
 export const ROOM = { x0: -20, x1: 20, z0: -15, z1: 15, h: 8 };
 export const BAY = { x0: -19, x1: -7, z0: -14.5, z1: -5 };
@@ -21,7 +22,7 @@ export function buildWorld(scene, world, physMat) {
   };
 
   // Floor
-  const floorTex = TX.concrete('#a39d93', 10);
+  const floorTex = TX.concrete('#8e8a83', 10);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 30), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.92 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   const fb = new CANNON.Body({ mass: 0, material: physMat, shape: new CANNON.Plane() });
@@ -64,13 +65,23 @@ export function buildWorld(scene, world, physMat) {
   wall(ROOM.x0 - T / 2, 0, T, 30); wall(ROOM.x1 + T / 2, 0, T, 30); wall(0, ROOM.z1 + T / 2, 40 + 2 * T, T);
   // the bay door opening is closed to the player but open to falling objects from outside
   colliders.push({ x0: dl, x1: dr, z0: ROOM.z0 - 3, z1: ROOM.z0, top: 99 });
-  const outside = new THREE.Mesh(new THREE.PlaneGeometry(BAY_DOOR.w + 2, 8), new THREE.MeshBasicMaterial({ color: '#cfe3ea' }));
-  outside.position.set(BAY_DOOR.x, 4, ROOM.z0 - 2.5); scene.add(outside);
-  // ramp outside the door that objects tumble down
-  const ramp = addStatic(BAY_DOOR.x, 1.0, ROOM.z0 - 1.6, BAY_DOOR.w, 0.2, 3.2, false);
-  ramp.quaternion.setFromEuler(-0.32, 0, 0);
-  const rampM = mesh(box(BAY_DOOR.w, 0.2, 3.2), std('#6d7378', 0.6, 0.5), BAY_DOOR.x, 1.0, ROOM.z0 - 1.6, scene); rampM.rotation.x = -0.32;
-  addStatic(dl - 0.1, 2, ROOM.z0 - 1.6, 0.2, 4, 3.2, false); addStatic(dr + 0.1, 2, ROOM.z0 - 1.6, 0.2, 4, 3.2, false);
+  // Outside: truck yard and neighbouring plants, seen through the bay door
+  const yardTex = TX.concrete('#5d5f60', 14);
+  const yard = new THREE.Mesh(new THREE.PlaneGeometry(160, 70), new THREE.MeshStandardMaterial({ map: yardTex, roughness: 0.95 }));
+  yard.rotation.x = -Math.PI / 2; yard.position.set(0, -0.01, ROOM.z0 - 35.4); yard.receiveShadow = true; scene.add(yard);
+  const lane = new THREE.Mesh(new THREE.PlaneGeometry(BAY_DOOR.w, 14), std('#f2b705', 0.8));
+  lane.rotation.x = -Math.PI / 2; lane.position.set(BAY_DOOR.x, 0.005, ROOM.z0 - 9); lane.scale.x = 0.04; scene.add(lane);
+  for (const [n, x, z, h, ry] of [['city-industrial-building-a', -34, -62, 14, 0], ['city-industrial-building-c', -6, -66, 12, 0.3], ['city-industrial-building-f', 24, -60, 16, 0], ['city-industrial-chimney-large', 8, -58, 20, 0], ['city-industrial-detail-tank', -24, -34, 3.2, 1.2], ['car-van', 14, -27, 2.6, -1.1], ['factory-warning-traffic', BAY_DOOR.x - 3.2, ROOM.z0 - 1.5, 1.3, 0], ['factory-warning-traffic', BAY_DOOR.x + 3.2, ROOM.z0 - 1.5, 1.3, 0]]) {
+    const m = model(n, { size: [null, h, null] }); m.position.set(x, 0, z); m.rotation.y = ry; scene.add(m);
+  }
+  // dock plate from the truck bed down to the bay floor
+  const DZ = ROOM.z0 - 1.1;
+  const ramp = addStatic(BAY_DOOR.x, 0.62, DZ, BAY_DOOR.w, 0.15, 2.5, false);
+  ramp.quaternion.setFromEuler(0.5, 0, 0);
+  const rampM = mesh(box(BAY_DOOR.w, 0.15, 2.5), std('#6d7378', 0.5, 0.6), BAY_DOOR.x, 0.62, DZ, scene); rampM.rotation.x = 0.5;
+  for (const x of [dl - 0.1, dr + 0.1]) { addStatic(x, 1.2, DZ, 0.2, 2.4, 2.5, false); mesh(box(0.2, 1.4, 2.5), std('#f2b705', 0.6, 0.3), x, 0.7, DZ, scene); }
+  const truck = model('car-truck', { size: [null, null, 6.2] });
+  truck.position.set(45, 0, -30); scene.add(truck);
 
   // Roll-up door (animated by the game)
   const door = new THREE.Group();
@@ -97,13 +108,13 @@ export function buildWorld(scene, world, physMat) {
 
   // Corporate terminal on the west wall
   const TX_ = ROOM.x0 + 0.8, TZ = 5;
-  mesh(rbox(1.2, 0.08, 2.2, 0.02), std('#8a6a48', 0.7), TX_, 1.0, TZ, scene);
-  for (const dz of [-1, 1]) mesh(box(1.1, 1.0, 0.08), std('#3b3f44', 0.6, 0.5), TX_, 0.5, TZ + dz, scene);
-  mesh(rbox(0.6, 0.55, 0.6, 0.06), std('#d9ceb2', 0.75), TX_ - 0.1, 1.33, TZ, scene);
+  const desk = model('furniture-desk', { size: [2.4, null, null] }); desk.rotation.y = Math.PI / 2; desk.position.set(TX_, -0.12, TZ); scene.add(desk);
+  const chair = model('furniture-chairDesk', { size: [null, 1.25, null] }); chair.rotation.y = -Math.PI / 2 + 0.3; chair.position.set(TX_ + 1.3, 0, TZ + 0.6); scene.add(chair);
+  mesh(rbox(0.6, 0.55, 0.6, 0.06), std('#d9ceb2', 0.75), TX_ - 0.1, 1.42, TZ, scene);
   const termScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.36), new THREE.MeshStandardMaterial({ map: TX.screen(['MERIDIAN NET', '> ORDERS', '> EQUIPMENT', '> MAIL (1)']), emissive: '#ffffff', emissiveMap: null, emissiveIntensity: 0.25 }));
   termScreen.material.emissiveMap = termScreen.material.map;
-  termScreen.position.set(TX_ + 0.205, 1.35, TZ); termScreen.rotation.y = Math.PI / 2; scene.add(termScreen);
-  mesh(box(0.25, 0.03, 0.6), std('#cfc3a6', 0.7), TX_ + 0.35, 1.06, TZ, scene);
+  termScreen.position.set(TX_ + 0.205, 1.44, TZ); termScreen.rotation.y = Math.PI / 2; scene.add(termScreen);
+  mesh(box(0.25, 0.03, 0.6), std('#cfc3a6', 0.7), TX_ + 0.35, 1.15, TZ, scene);
   addStatic(TX_, 0.6, TZ, 1.2, 1.2, 2.2);
   wallSign(TX.sign('CORPORATE TERMINAL', 'ORDERS · EQUIPMENT · MAIL', '#1e2a30', '#f2efe6'), ROOM.x0 + 0.01, 3.2, TZ, 3.2, 0.8, Math.PI / 2);
   const termLight = new THREE.PointLight('#7fe0c8', 2, 4); termLight.position.set(TX_ + 0.6, 1.5, TZ); scene.add(termLight);
@@ -144,12 +155,26 @@ export function buildWorld(scene, world, physMat) {
     for (let k = 0; k < 4; k++) mesh(rbox(0.6, 0.45, 0.6, 0.03), std(k % 2 ? '#b89668' : '#a7855a', 0.9), sx - 1 + k * 0.7, 1.26 + (k % 2) * 0.95, sz, scene);
     addStatic(sx, 1.3, sz, 3, 2.6, 1);
   }
-  for (let i = 0; i < 4; i++) {
-    const d = mesh(cyl(0.3, 0.3, 0.9, 16), std(['#2f6f9e', '#c4562f', '#2f8f83', '#c4562f'][i], 0.5, 0.4), 13 + (i % 2) * 0.7, 0.45, ROOM.z1 - 1 - Math.floor(i / 2) * 0.7, scene);
-    d.rotation.y = i;
-  }
-  addStatic(13.35, 0.45, ROOM.z1 - 1.35, 1.4, 0.9, 1.4);
-  mesh(box(1.2, 0.14, 1.2), std('#a7855a', 0.9), 4, 0.07, ROOM.z1 - 1, scene);
+  // Props from the Kenney kits
+  const prop = (name, x, z, h, ry = 0, block = true, y = 0) => {
+    const m = model(name, { size: [null, h, null] }); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m);
+    if (block) {
+      const sz = m.userData.size, sw = ry % Math.PI ? sz.z : sz.x, sd = ry % Math.PI ? sz.x : sz.z;
+      addStatic(x, y + sz.y / 2, z, sw, sz.y, sd);
+    }
+    return m;
+  };
+  for (const [x, z, r] of [[12.6, 13.6, 0], [13.4, 13.9, 1], [13.0, 12.9, 2], [-18.6, -1.2, 0], [-18.6, -2.0, 1]]) prop('survival-barrel', x, z, 0.95, r, true);
+  prop('factory-box-large', 17.6, 13.4, 1.1, 0); prop('factory-box-large', 17.6, 13.4, 1.1, 0.2, false, 1.1); prop('factory-box-wide', 15.6, 13.5, 1.1, 0);
+  prop('factory-box-large', -18.4, 9.6, 1.1, Math.PI / 2); prop('factory-box-wide', -18.3, 11.6, 1.1, Math.PI / 2);
+  prop('car-tractor-shovel', 7.5, 12.6, 2.3, Math.PI / 2);
+  prop('survival-workbench-anvil', -4.6, -13.9, 1.05, 0); prop('survival-workbench-grind', -2.4, -13.9, 1.05, 0);
+  prop('factory-lever-single', 16.3, -13.9, 1.2, 0);
+  prop('furniture-trashcan', 17.4, 9.2, 0.9, 0); prop('factory-warning-traffic', -6.8, -4.6, 1.2, 0); prop('factory-warning-traffic', -19.2, -4.6, 1.2, 0);
+  // overhead pipework along the north and east walls
+  for (let x = -18; x <= 18; x += 4) { if (Math.abs(x - BAY_DOOR.x) < 3.5) continue; const m = model('factory-pipe-large-long', { size: [4, null, null] }); m.scale.set(1, 0.28, 0.28); m.position.set(x, 6.4, ROOM.z0 + 0.5); scene.add(m); }
+  for (let z = -12; z <= 12; z += 4) { const m = model('factory-pipe-large-long', { size: [4, null, null] }); m.scale.set(1, 0.28, 0.28); m.rotation.y = Math.PI / 2; m.position.set(ROOM.x1 - 0.5, 6.8, z); scene.add(m); }
+  const crane = model('factory-crane-magnet', { size: [null, 1.6, null] }); crane.position.set(6, ROOM.h - 2.4, -9); scene.add(crane);
 
   // Roof: trusses, skylights, hanging lamps
   const roof = new THREE.Mesh(new THREE.PlaneGeometry(40.8, 30.8), new THREE.MeshStandardMaterial({ color: '#4b5258', roughness: 0.9, side: THREE.DoubleSide }));
@@ -180,5 +205,5 @@ export function buildWorld(scene, world, physMat) {
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
 
-  return { colliders, inter, chute, door, doorBody, bayLamp, lampOn: lampMat };
+  return { colliders, inter, chute, door, doorBody, bayLamp, lampOn: lampMat, truck };
 }

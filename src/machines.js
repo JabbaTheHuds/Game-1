@@ -4,6 +4,7 @@ import * as CANNON from 'cannon-es';
 import { MACHINES } from './data.js';
 import * as TX from './textures.js';
 import { mesh, rbox, box, cyl, std, mat } from './models.js';
+import { model } from './assets.js';
 
 let beltTex = null;
 export const beltTextures = [];
@@ -29,27 +30,18 @@ export function aabbOf(type, rot, x, z) {
 
 function buildConveyor(g) {
   if (!beltTex) { beltTex = TX.belt(); beltTextures.push(beltTex); }
-  const frame = std('#2f6f9e', 0.5, 0.4);
-  mesh(box(0.08, 0.16, 2), frame, -0.48, 0.42, 0, g);
-  mesh(box(0.08, 0.16, 2), frame, 0.48, 0.42, 0, g);
-  const belt = mesh(new THREE.PlaneGeometry(0.9, 2), mat('belt', { map: beltTex, roughness: 0.85 }), 0, 0.5, 0, g);
-  belt.rotation.x = -Math.PI / 2;
-  mesh(box(0.88, 0.06, 1.96), std('#1d1f21', 0.8), 0, 0.44, 0, g);
-  for (const z of [-0.8, 0.8]) for (const x of [-0.42, 0.42]) mesh(box(0.07, 0.38, 0.07), std('#3b3f44', 0.6, 0.5), x, 0.19, z, g);
-  for (const z of [-0.95, 0.95]) { const r = mesh(cyl(0.06, 0.06, 0.9, 10), std('#9aa0a6', 0.3, 0.8), 0, 0.45, z, g); r.rotation.z = Math.PI / 2; }
-  const arrow = mesh(new THREE.ConeGeometry(0.1, 0.22, 3), std('#f2b705', 0.6), 0.48, 0.56, 0.4, g); arrow.rotation.x = Math.PI / 2;
+  for (const z of [-0.5, 0.5]) { const t = model('factory-conveyor-stripe-sides'); t.rotation.y = Math.PI / 2; t.position.z = z; g.add(t); }
+  const belt = mesh(new THREE.PlaneGeometry(0.7, 2), mat('belt', { map: beltTex, roughness: 0.85 }), 0, 0.405, 0, g);
+  belt.rotation.x = -Math.PI / 2; belt.castShadow = false;
+  const arrow = mesh(new THREE.ConeGeometry(0.09, 0.2, 3), std('#f2b705', 0.6), 0, 0.42, 0.75, g); arrow.rotation.x = Math.PI / 2; arrow.scale.y = 0.3;
 }
 
 function buildFeeder(g, parts) {
-  const body = std('#e8642c', 0.5, 0.3);
-  mesh(rbox(0.96, 0.7, 0.96, 0.06), body, 0, 0.35, 0, g);
-  mesh(new THREE.PlaneGeometry(0.96, 0.22), mat('fhaz', { map: TX.hazard(2, 1) }), 0, 0.5, 0.485, g);
-  const turret = new THREE.Group(); turret.position.set(0, 0.7, 0); g.add(turret);
-  mesh(cyl(0.34, 0.42, 0.26, 16), std('#3b3f44', 0.5, 0.6), 0, 0.13, 0, turret);
-  const arm = new THREE.Group(); arm.position.set(0, 0.32, 0); turret.add(arm);
-  mesh(box(0.16, 0.16, 1.4), std('#f2b705', 0.5, 0.3), 0, 0.08, 0.6, arm);
-  mesh(cyl(0.16, 0.16, 0.07, 16), std('#cfd3d6', 0.3, 0.8), 0, -0.02, 1.28, arm);
-  parts.turret = turret; parts.arm = arm;
+  mesh(rbox(0.96, 0.12, 0.96, 0.03), std('#2a2c2f', 0.6, 0.5), 0, 0.06, 0, g);
+  mesh(new THREE.PlaneGeometry(0.9, 0.9), mat('fhazTop', { map: TX.hazard(3, 3) }), 0, 0.125, 0, g).rotation.x = -Math.PI / 2;
+  const turret = new THREE.Group(); turret.position.set(0, 0.12, 0); g.add(turret);
+  turret.add(model('factory-robot-arm-a', { size: [null, 2.3, null] }));
+  parts.turret = turret; parts.arm = new THREE.Group();
 }
 
 function buildShredder(g, parts) {
@@ -65,11 +57,11 @@ function buildShredder(g, parts) {
     shafts.push(s);
   }
   for (const x of [-1.52, 1.52]) mesh(new THREE.PlaneGeometry(2.9, 0.35), mat('shaz', { map: TX.hazard(5, 1) }), x, 0.65, 0, g).rotation.y = x > 0 ? Math.PI / 2 : -Math.PI / 2;
-  // output chute and storage drum on the side
-  const chute = mesh(box(0.6, 0.15, 1.0), dark, 1.75, 0.8, 0, g); chute.rotation.z = -0.5;
-  mesh(cyl(0.5, 0.5, 0.9, 16), std('#2f8f83', 0.5, 0.4), 2.1, 0.45, 0, g);
+  // drive gears on the outside walls turn with the shafts
+  const cogs = [];
+  for (const x of [-1.56, 1.56]) { const c = model('factory-cog-a', { size: [1.1, null, null], anchor: 'center' }); c.rotation.z = Math.PI / 2; c.position.set(x, 1.0, 0.6); g.add(c); cogs.push(c); }
   const lamp = mesh(new THREE.SphereGeometry(0.1, 10, 8), mat('shlampIdle', { color: '#3dff6b', emissive: '#3dff6b', emissiveIntensity: 1 }), -1.2, 1.7, -1.2, g);
-  parts.shafts = shafts; parts.lamp = lamp; parts.out = new THREE.Vector3(2.1, 1.0, 0);
+  parts.shafts = shafts; parts.cogs = cogs; parts.lamp = lamp; parts.out = new THREE.Vector3(0, 1.8, 0);
 }
 
 export function buildMachine(type) {
@@ -82,11 +74,11 @@ export function buildMachine(type) {
 
 export function physicsFor(type) {
   // returns static boxes in local space: [x,y,z,w,h,d]
-  if (type === 'conveyor') return [[0, 0.25, 0, 0.98, 0.5, 2]];
-  if (type === 'feeder') return [[0, 0.35, 0, 0.96, 0.7, 0.96]];
+  if (type === 'conveyor') return [[0, 0.2, 0, 0.98, 0.4, 2]];
+  if (type === 'feeder') return [[0, 0.6, 0, 0.8, 1.2, 0.8]];
   return [[0, 0.2, 0, 3, 0.4, 3]]; // low plate: anything above it inside the hopper is eaten
 }
-export function playerTop(type) { return type === 'conveyor' ? 0.5 : type === 'feeder' ? 1.3 : 1.6; }
+export function playerTop(type) { return type === 'conveyor' ? 0.4 : type === 'feeder' ? 2.3 : 1.6; }
 
 export function makeGhost(type) {
   const { group } = buildMachine(type);

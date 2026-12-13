@@ -3,6 +3,7 @@ import * as S from './state.js';
 import { Game, initAudio } from './game.js';
 import { setVolume } from './audio.js';
 import { UI } from './ui.js';
+import { loadModels } from './assets.js';
 
 const $ = (id) => document.getElementById(id);
 const SET_KEY = 'lastshift.settings.v1';
@@ -10,6 +11,12 @@ const settings = { sens: 1, fov: 75, shake: true, bob: true, invert: false, vol:
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch { /* defaults */ }
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch { /* ignore */ } };
 
+boot();
+async function boot() {
+const loading = $('loading');
+try { await loadModels((f) => { loading.textContent = `Clocking in… ${Math.round(f * 100)}%`; }); }
+catch (err) { loading.textContent = 'Could not load the 3D models: ' + err.message; throw err; }
+loading.remove();
 const canvas = $('view');
 const ui = new UI();
 let game;
@@ -140,5 +147,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-$('loading').remove();
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) $('touchNote').hidden = false;
+}

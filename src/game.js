@@ -6,6 +6,8 @@ import * as S from './state.js';
 import { buildLook, buildChunk, buildTreasure, buildBadge, mesh, box, cyl, std, mat, rbox } from './models.js';
 import { buildWorld, ROOM, BAY_DOOR, SPAWN } from './world.js';
 import * as MC from './machines.js';
+import { model } from './assets.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { sfx, initAudio, setGrind } from './audio.js';
 
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
@@ -17,10 +19,15 @@ export class Game {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.95;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#2c2f33');
-    this.scene.fog = new THREE.Fog('#3a3631', 30, 70);
+    this.scene.background = new THREE.Color('#bfd3db');
+    this.scene.fog = new THREE.Fog('#b9c6c9', 45, 110);
+    const pm = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.45;
+    // model-based objects take their collision size from the model
+    for (const d of Object.values(DEFS)) if (d.model) { const sz = model(d.model, { size: d.fit }).userData.size; d.size = [sz.x, sz.y, sz.z]; }
     this.camera = new THREE.PerspectiveCamera(settings.fov, 1, 0.05, 120);
     this.scene.add(this.camera);
 
@@ -58,14 +65,11 @@ export class Game {
   }
 
   makeViewmodels() {
-    const vm = new THREE.Group(); vm.position.set(0.3, -0.3, -0.5); vm.scale.setScalar(0.62); vm.visible = false; this.camera.add(vm);
+    const vm = new THREE.Group(); vm.position.set(0.36, -0.34, -0.62); vm.scale.setScalar(0.5); vm.visible = false; this.camera.add(vm);
     const hammer = new THREE.Group();
-    mesh(cyl(0.022, 0.026, 0.55, 8), std('#8a5a32', 0.8), 0, 0.12, 0, hammer);
-    mesh(rbox(0.2, 0.08, 0.08, 0.015), std('#5d6268', 0.35, 0.85), 0, 0.4, 0, hammer);
+    const hm = model('survival-tool-hammer', { size: [null, 0.55, null] }); hm.position.y = -0.18; hm.rotation.y = -0.25; hammer.add(hm);
     const rh = new THREE.Group();
-    mesh(cyl(0.026, 0.03, 0.62, 8), std('#2a2c2f', 0.6, 0.4), 0, 0.14, 0, rh);
-    mesh(rbox(0.28, 0.12, 0.12, 0.02), std('#c4362f', 0.4, 0.6), 0, 0.46, 0, rh);
-    mesh(cyl(0.032, 0.032, 0.18, 8), std('#1b1b1b', 0.9), 0, -0.05, 0, rh);
+    const rm = model('survival-tool-hammer-upgraded', { size: [null, 0.62, null] }); rm.position.y = -0.2; rm.rotation.y = -0.25; rh.add(rm);
     const cut = new THREE.Group();
     mesh(rbox(0.12, 0.14, 0.42, 0.03), std('#f2b705', 0.5, 0.3), 0, 0.02, 0, cut);
     mesh(box(0.05, 0.16, 0.08), std('#2a2c2f', 0.6), 0, -0.1, 0.08, cut);
@@ -126,7 +130,7 @@ export class Game {
   // ---------- entities ----------
   spawnObj(id, pos, vel, q, hp) {
     const def = DEFS[id];
-    const meshG = buildLook(def.look);
+    const meshG = def.model ? model(def.model, { size: def.fit, anchor: 'center' }) : buildLook(def.look);
     this.scene.add(meshG);
     const [w, h, d] = def.size;
     const body = new CANNON.Body({ mass: def.mass, material: this.pm, shape: new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)), linearDamping: 0.05, angularDamping: 0.25, allowSleep: true, sleepSpeedLimit: 0.15 });
@@ -223,27 +227,57 @@ export class Game {
     const list = S.rollShipment(sh);
     this.spawnQueue.push(...list);
     this.s.shipped++; this.s.stats.shipments++;
-    this.doorTimer = 0; sfx.door();
-    this.ui.toast(`${sh.name}: ${list.length} objects arriving at the delivery bay`, '#f2b705');
+    this.doorTimer = 0;
+    this.ui.toast(`${sh.name}: ${list.length} objects. The truck is on its way to the delivery bay.`, '#f2b705');
     this.save();
     return true;
   }
 
+  // The delivery truck backs up to the bay door, the door rolls up, the load tumbles in.
+  updateTruck(dt) {
+    const T = this.truckS ||= { mode: 'away', t: 0, beep: 0 };
+    const tr = this.W.truck, dx = BAY_DOOR.x, dockZ = ROOM.z0 - 5.4;
+    const bez = (a, b, c, k) => a * (1 - k) * (1 - k) + 2 * b * (1 - k) * k + c * k * k;
+    if (T.mode === 'away') { tr.visible = false; if (this.spawnQueue.length) { T.mode = 'arrive'; T.t = 0; } return; }
+    tr.visible = true; T.t += dt;
+    if (T.mode === 'arrive') {
+      const k = Math.min(1, T.t / 7);
+      if (k < 0.5) { const q = k / 0.5, e = 1 - (1 - q) * (1 - q); tr.position.set(THREE.MathUtils.lerp(48, dx - 8, e), 0, -30); tr.rotation.y = -Math.PI / 2; }
+      else {
+        const q = (k - 0.5) / 0.5, e = q * q * (3 - 2 * q);
+        const x = bez(dx - 8, dx, dx, e), z = bez(-30, -30, dockZ, e);
+        const x2 = bez(dx - 8, dx, dx, Math.min(1, e + 0.01)), z2 = bez(-30, -30, dockZ, Math.min(1, e + 0.01));
+        tr.position.set(x, 0, z);
+        if (e < 0.99) tr.rotation.y = Math.atan2(-(x2 - x), -(z2 - z));
+        if ((T.beep -= dt) <= 0) { T.beep = 0.55; sfx.beep(); }
+      }
+      if (k >= 1) { T.mode = 'docked'; tr.rotation.y = Math.PI; tr.position.set(dx, 0, dockZ); sfx.door(); }
+    } else if (T.mode === 'docked') {
+      if (!this.spawnQueue.length && this.doorTimer <= 0 && this.doorOpen <= 0.01) { T.mode = 'leave'; T.t = 0; }
+    } else if (T.mode === 'leave') {
+      const k = Math.min(1, T.t / 5);
+      tr.position.set(dx, 0, dockZ - k * k * 60);
+      if (k >= 1) { T.mode = this.spawnQueue.length ? 'arrive' : 'away'; T.t = 0; }
+    }
+  }
+
   updateDoor(dt) {
-    const want = this.spawnQueue.length > 0 || this.doorTimer > 0;
+    this.updateTruck(dt);
+    const docked = this.truckS.mode === 'docked';
+    const want = docked && (this.spawnQueue.length > 0 || this.doorTimer > 0);
     if (this.spawnQueue.length === 0 && this.doorTimer > 0) this.doorTimer -= dt;
     this.doorOpen = THREE.MathUtils.clamp(this.doorOpen + (want ? dt : -dt) * 0.8, 0, 1);
     this.W.door.position.y = this.doorOpen * (BAY_DOOR.h - 0.2);
     this.W.door.scale.y = 1 - this.doorOpen * 0.85;
     this.W.doorBody.collisionResponse = this.doorOpen < 0.6;
-    this.W.bayLamp.material = want ? this.W.lampOn : this.W.bayLamp.userData.off ||= this.W.bayLamp.material;
-    if (this.doorOpen > 0.85 && this.spawnQueue.length) {
+    this.W.bayLamp.material = this.truckS.mode !== 'away' ? this.W.lampOn : this.W.bayLamp.userData.off ||= this.W.bayLamp.material;
+    if (docked && this.doorOpen > 0.85 && this.spawnQueue.length) {
       this.spawnAcc = (this.spawnAcc || 0) + dt;
       while (this.spawnAcc > 0.14 && this.spawnQueue.length) {
         this.spawnAcc -= 0.14;
         const id = this.spawnQueue.shift();
-        const p = new THREE.Vector3(BAY_DOOR.x + rand(-1.8, 1.8), 3.2, ROOM.z0 - 2.6);
-        this.spawnObj(id, p, new THREE.Vector3(rand(-0.8, 0.8), 0, rand(5, 8.5)));
+        const p = new THREE.Vector3(BAY_DOOR.x + rand(-1.6, 1.6), 2.0 + DEFS[id].size[1] / 2, ROOM.z0 - 2.0);
+        this.spawnObj(id, p, new THREE.Vector3(rand(-1.2, 1.2), 1.5, rand(7, 10)));
         if (!this.spawnQueue.length) this.doorTimer = 3;
       }
     }
@@ -283,7 +317,7 @@ export class Game {
       for (const c of conveyors) {
         const dx = b.position.x - c.x, dz = b.position.z - c.z;
         const along = dx * c.fwd.x + dz * c.fwd.z, side = dx * c.fwd.z - dz * c.fwd.x;
-        if (Math.abs(along) < 1.02 && Math.abs(side) < 0.52 && b.position.y > 0.45 && b.position.y < 2.2) {
+        if (Math.abs(along) < 1.15 && Math.abs(side) < 0.52 && b.position.y > 0.35 && b.position.y < 2.1) {
           const sp = 2.1;
           b.velocity.x += (c.fwd.x * sp - b.velocity.x) * 0.25 - side * c.fwd.z * 0.6;
           b.velocity.z += (c.fwd.z * sp - b.velocity.z) * 0.25 + side * c.fwd.x * 0.6;
@@ -327,7 +361,6 @@ export class Game {
       e.body.velocity.set(0, 0, 0);
       const ang = Math.atan2(p.x - m.x, p.z - m.z);
       turret.rotation.y = ang - m.rot * Math.PI / 2;
-      arm.rotation.x = -0.3 * Math.sin(k * Math.PI);
       if (k >= 1) {
         e.body.type = CANNON.Body.DYNAMIC; e.body.collisionResponse = true; e.lifting = false;
         e.body.velocity.set(m.fwd.x, 0, m.fwd.z); e.body.wakeUp(); m.anim = null; m.cd = 0.6;
@@ -345,7 +378,7 @@ export class Game {
     }
     if (!best) return;
     best.lifting = true; best.body.type = CANNON.Body.KINEMATIC; best.body.collisionResponse = false;
-    const to = new THREE.Vector3(m.x + m.fwd.x * 1.5, 1.2, m.z + m.fwd.z * 1.5);
+    const to = new THREE.Vector3(m.x + m.fwd.x * 1.5, 1.0, m.z + m.fwd.z * 1.5);
     m.anim = { e: best, t: 0, from: new THREE.Vector3(best.body.position.x, best.body.position.y, best.body.position.z), to };
   }
 
@@ -359,10 +392,11 @@ export class Game {
     for (const e of all) {
       if (e === this.held || e.lifting || e.eaten) continue;
       const p = e.body.position;
-      if (p.x > a.x0 + 0.1 && p.x < a.x1 - 0.1 && p.z > a.z0 + 0.1 && p.z < a.z1 - 0.1 && p.y < 3.2 && p.y > 0.35) this.eat(m, e);
+      if (p.x > a.x0 && p.x < a.x1 && p.z > a.z0 && p.z < a.z1 && p.y < 3.2 && p.y > 0.35) this.eat(m, e);
     }
     const busy = m.queue.length > 0;
     for (const [i, s] of m.parts.shafts.entries()) s.rotation.z += (i ? -1 : 1) * dt * (busy ? 9 : 1.2);
+    for (const c of m.parts.cogs) c.rotation.x += dt * (busy ? 4 : 0.5);
     m.parts.lamp.material = busy ? (this.amber ||= mat('shlampBusy', { color: '#ffb02e', emissive: '#ff8a00', emissiveIntensity: 1.5 })) : mat('shlampIdle', {});
     if (!busy) return;
     const head = m.queue[0];
@@ -762,7 +796,7 @@ export class Game {
     const sw = Math.sin(this.swingT * Math.PI);
     for (const k of ['hammer', 'rhammer']) { this.vm[k].rotation.x = -0.3 - sw * 1.3; this.vm[k].position.z = -sw * 0.1; }
     this.vm.root.visible = !this.held && !this.build.on;
-    this.vm.root.position.y = -0.3 + (this.settings.bob ? Math.sin(this.bob * 2) * 0.008 : 0);
+    this.vm.root.position.y = -0.34 + (this.settings.bob ? Math.sin(this.bob * 2) * 0.008 : 0);
     if ((this.storyT += dt) > 0.4) { this.storyT = 0; this.updateStory(); }
     if (this.s.owned.autosell && (this.sellT += dt) > 4) {
       this.sellT = 0;

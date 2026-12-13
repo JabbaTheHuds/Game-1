@@ -14,6 +14,10 @@ npm run dev          # builds and serves it at http://localhost:8080
 
 Open `dist/index.html` in a desktop browser with keyboard and mouse. Click the game to capture the mouse; press H in game for controls.
 
+## Art
+
+3D models are Kenney's CC0 kits (see [CREDITS.md](CREDITS.md)), stored in `assets/models/` and inlined into the build. To refresh them from a copy of the Kenney library: `node scripts/prep-assets.mjs <kenneyDir>`.
+
 ## Tests
 
 ```

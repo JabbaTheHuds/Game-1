@@ -6,6 +6,7 @@ export const MATERIALS = {
   steel:    { name: 'Steel',    value: 4,  color: 0x7d858c },
   aluminum: { name: 'Aluminum', value: 6,  color: 0xd9dde0 },
   copper:   { name: 'Copper',   value: 12, color: 0xd9773a },
+  rubber:   { name: 'Rubber',   value: 3,  color: 0x34373b },
   gold:     { name: 'Gold',     value: 25, color: 0xf2c230 },
 };
 export const MAT_IDS = Object.keys(MATERIALS);
@@ -14,7 +15,18 @@ export const MAT_IDS = Object.keys(MATERIALS);
 // splits into parts. Parts marked hidden sit inside the shell and appear on break.
 // tier: minimum tool tier able to damage it.
 export const DEFS = {
-  radio:    { name: 'Old radio', size: [0.55, 0.32, 0.22], mass: 3, hp: 12, mats: { plastic: 3, copper: 1, steel: 1 }, treasure: 0.03, look: 'radio' },
+  // model: a Kenney CC0 model (assets/models), fitted inside fit [w,h,d]; size is then taken from the model
+  radio:    { name: 'Old radio', size: [0.55, 0.32, 0.22], mass: 3, hp: 12, mats: { plastic: 3, copper: 1, steel: 1 }, treasure: 0.03, look: 'radio', model: 'furniture-radio', fit: [0.6, null, null] },
+  toaster:  { name: 'Toaster', size: [0.34, 0.24, 0.18], mass: 2, hp: 8, mats: { steel: 1, copper: 1, plastic: 1 }, treasure: 0.03, model: 'furniture-toaster', fit: [0.36, null, null] },
+  microwave:{ name: 'Microwave oven', size: [0.6, 0.38, 0.48], mass: 11, hp: 20, mats: { steel: 3, glass: 1, copper: 2, plastic: 1 }, treasure: 0.03, model: 'furniture-kitchenMicrowave', fit: [0.62, null, null] },
+  speaker:  { name: 'PA speaker', size: [0.22, 0.9, 0.22], mass: 6, hp: 14, mats: { plastic: 3, copper: 2 }, treasure: 0.02, model: 'furniture-speaker', fit: [null, 0.9, null] },
+  washer:   { name: 'Washing machine', size: [0.7, 0.85, 0.7], mass: 28, hp: 50, mats: { steel: 7, copper: 2, rubber: 2, plastic: 2 }, treasure: 0.06, tier: 2, model: 'furniture-washer', fit: [0.72, null, null] },
+  fridge:   { name: 'Office fridge', size: [0.8, 1.1, 0.55], mass: 30, hp: 55, mats: { steel: 8, copper: 3, plastic: 3 }, treasure: 0.05, tier: 2, model: 'furniture-kitchenFridgeSmall', fit: [null, 1.1, null] },
+  tire:     { name: 'Truck tyre', size: [0.4, 0.7, 0.7], mass: 9, hp: 18, mats: { rubber: 5, steel: 1 }, treasure: 0.01, model: 'car-debris-tire', fit: [null, 0.75, null] },
+  cardoor:  { name: 'Car door', size: [0.2, 1.0, 0.9], mass: 12, hp: 24, mats: { steel: 4, glass: 2, plastic: 1 }, treasure: 0.02, model: 'car-debris-door', fit: [null, 1.0, null] },
+  bumper:   { name: 'Bumper', size: [1.4, 0.43, 0.5], mass: 8, hp: 16, mats: { steel: 2, plastic: 3, rubber: 1 }, treasure: 0, model: 'car-debris-bumper', fit: [1.4, null, null] },
+  axle:     { name: 'Drive axle', size: [1.0, 0.25, 1.6], mass: 40, hp: 90, mats: { steel: 10, aluminum: 3, copper: 2 }, treasure: 0.02, tier: 3, model: 'car-debris-drivetrain', fit: [null, null, 1.6] },
+  drum:     { name: 'Oil drum', size: [0.6, 0.9, 0.6], mass: 14, hp: 26, mats: { steel: 5 }, treasure: 0.04, model: 'survival-barrel', fit: [null, 0.9, null] },
   can:      { name: 'Paint canister', size: [0.34, 0.42, 0.34], mass: 2, hp: 7, mats: { steel: 2 }, treasure: 0.02, look: 'can' },
   pipe:     { name: 'Steel pipe', size: [1.2, 0.2, 0.2], mass: 4, hp: 10, mats: { steel: 3 }, treasure: 0, look: 'pipe' },
   cpipe:    { name: 'Copper pipe', size: [1.0, 0.16, 0.16], mass: 3, hp: 9, mats: { copper: 2 }, treasure: 0, look: 'cpipe' },
@@ -22,7 +34,7 @@ export const DEFS = {
 
   crt_shell: { name: 'Monitor housing', size: [0.52, 0.46, 0.3], mass: 3, hp: 10, mats: { plastic: 4 }, treasure: 0.02, look: 'crt_shell' },
   crt_tube:  { name: 'Picture tube', size: [0.42, 0.36, 0.22], mass: 4, hp: 8, mats: { glass: 4, copper: 1 }, treasure: 0, look: 'crt_tube' },
-  monitor:   { name: 'CRT monitor', size: [0.52, 0.46, 0.52], mass: 7, hp: 16, look: 'monitor',
+  monitor:   { name: 'CRT television', size: [0.62, 0.42, 0.42], mass: 7, hp: 16, look: 'monitor', model: 'furniture-televisionVintage', fit: [0.62, null, null],
                parts: [['crt_shell', [0, 0, -0.11]], ['crt_tube', [0, 0, 0.15]]] },
 
   pc_case:   { name: 'Computer case', size: [0.22, 0.46, 0.48], mass: 4, hp: 12, mats: { steel: 5 }, treasure: 0.03, look: 'pc_case' },
@@ -89,11 +101,14 @@ export const MACHINES = {
 
 export const SHIPMENTS = [
   { id: 'contract', name: 'Meridian contract load', price: 0, count: [32, 40],
-    mix: { radio: 6, can: 5, pipe: 4, cpipe: 2, monitor: 5, computer: 6, printer: 3, motor: 2, cabinet: 1 },
+    mix: { radio: 5, toaster: 3, can: 4, pipe: 3, cpipe: 2, monitor: 4, computer: 6, printer: 3, microwave: 2, speaker: 2, motor: 2, drum: 1, cabinet: 1 },
     desc: 'Free surplus from Meridian. Small office and electrical scrap.' },
   { id: 'office', name: 'Office clear-out', price: 120, count: [36, 44], unlock: 500,
-    mix: { computer: 8, monitor: 6, printer: 5, cabinet: 4, radio: 2, server: 1 },
+    mix: { computer: 8, monitor: 5, printer: 5, cabinet: 4, microwave: 3, fridge: 2, speaker: 2, radio: 2, server: 1 },
     desc: 'Computers, printers and filing cabinets. Better finds.' },
+  { id: 'auto', name: 'Automotive scrap', price: 250, count: [30, 38], unlock: 1500,
+    mix: { tire: 6, cardoor: 4, bumper: 4, drum: 4, motor: 4, washer: 2, axle: 2, cpipe: 3 },
+    desc: 'Tyres, doors, bumpers and drive axles from a vehicle depot. Axles need the powered cutter.' },
   { id: 'industrial', name: 'Industrial surplus', price: 400, count: [34, 42], unlock: 2500,
     mix: { motor: 6, pipe: 5, cpipe: 5, cabinet: 3, server: 4, can: 3 },
     desc: 'Motors, copper and server cabinets. Needs the powered cutter.' },
