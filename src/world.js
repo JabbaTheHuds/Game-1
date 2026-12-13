@@ -86,6 +86,14 @@ export function buildWorld(scene, world, physMat) {
   const rampM = mesh(box(BAY_DOOR.w, 0.15, 2.5), std('#6d7378', 0.5, 0.6), BAY_DOOR.x, 0.62, DZ, scene); rampM.rotation.x = 0.5;
   for (const x of [dl - 0.1, dr + 0.1]) { addStatic(x, 1.2, DZ, 0.2, 2.4, 2.5, false); mesh(box(0.2, 1.4, 2.5), std('#f2b705', 0.6, 0.3), x, 0.7, DZ, scene); }
   const truck = model('car-truck', { size: [null, null, 6.2] });
+  {
+    const sz = truck.userData.size, head = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.6, 2.6), toneMapped: false }), tail = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.25, 0.15), toneMapped: false });
+    for (const sx of [-1, 1]) {
+      mesh(box(0.35, 0.18, 0.05), head, sx * (sz.x / 2 - 0.35), 0.9, sz.z / 2 + 0.02, truck).castShadow = false;
+      mesh(box(0.25, 0.25, 0.05), tail, sx * (sz.x / 2 - 0.25), 0.8, -sz.z / 2 - 0.02, truck).castShadow = false;
+    }
+    const beam = new THREE.SpotLight('#fff1d0', 30, 25, 0.5, 0.6, 1.5); beam.position.set(0, 1, sz.z / 2); beam.target.position.set(0, 0, sz.z / 2 + 8); truck.add(beam, beam.target);
+  }
   truck.position.set(45, 0, -30); scene.add(truck);
 
   // Roll-up door (animated by the game)
@@ -131,6 +139,11 @@ export function buildWorld(scene, world, physMat) {
   mesh(rbox(1.7, 0.08, 2.7, 0.02), std('#cfd3d6', 0.3, 0.8), EX, 1.12, EZ, scene);
   mesh(box(0.4, 2.2, 2.6), std('#26605a', 0.6, 0.3), EX + 0.6, 2.2, EZ, scene);
   const scale = mesh(cyl(0.45, 0.45, 0.06, 20), std('#9aa0a6', 0.3, 0.8), EX - 0.2, 1.2, EZ - 0.5, scene);
+  mesh(box(0.3, 0.12, 0.25), std('#22262a', 0.5, 0.4), EX - 0.2, 1.22, EZ + 0.6, scene);
+  mesh(box(0.22, 0.02, 0.17), mat('exLed', { color: '#7fffb0', emissive: '#3dff8a', emissiveIntensity: 1.4 }), EX - 0.2, 1.29, EZ + 0.6, scene);
+  const disp = model('factory-screen-wide', { size: [null, 1.0, null] }); disp.rotation.y = -Math.PI / 2; disp.position.set(EX + 0.2, 1.16, EZ - 0.3); scene.add(disp);
+  for (const dz of [-1.35, 1.35]) { const post = model('factory-warning-traffic', { size: [null, 1.2, null] }); post.position.set(EX - 1.1, 0, EZ + dz); scene.add(post); }
+  const exLight = new THREE.PointLight('#7fffd0', 2.5, 4, 2); exLight.position.set(EX - 0.6, 2.2, EZ); scene.add(exLight);
   const exScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.6), new THREE.MeshStandardMaterial({ map: TX.screen(['MATERIAL EXCHANGE', 'PRESS E TO SELL', 'CART + STORAGE']), emissiveIntensity: 0.4, emissive: '#ffffff' }));
   exScreen.material.emissiveMap = exScreen.material.map;
   exScreen.position.set(EX + 0.39, 2.4, EZ); exScreen.rotation.y = -Math.PI / 2; scene.add(exScreen);

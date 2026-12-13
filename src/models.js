@@ -64,6 +64,11 @@ const LOOKS = {
     mesh(cyl(0.015, 0.015, 0.01, 10), mat('pwr', { color: '#4dff88', emissive: '#2bdc66', emissiveIntensity: 0.6 }), 0.05, -0.15, 0.241, g).rotation.x = Math.PI / 2;
     labelTex ||= TX.label('MERIDIAN');
     mesh(new THREE.PlaneGeometry(0.14, 0.035), mat('mlabel', { map: labelTex, roughness: 0.8 }), 0, -0.05, 0.242, g);
+    mesh(box(0.06, 0.012, 0.01), std('#2a2a2a', 0.5), -0.03, 0.03, 0.242, g);
+    for (let i = 0; i < 5; i++) mesh(box(0.005, 0.14, 0.12), std('#bfb59c', 0.8), 0.111, 0.05 - i * 0.0, -0.12 + i * 0.03, g);
+    mesh(box(0.008, 0.08, 0.04), std('#2a2a2a', 0.5), -0.1, 0.18, -0.241, g);
+    for (let i = 0; i < 3; i++) mesh(box(0.14, 0.01, 0.004), std('#2a2a2a', 0.5), 0, 0.1 - i * 0.03, -0.241, g);
+    if (Math.random() < 0.5) mesh(new THREE.PlaneGeometry(0.06, 0.04), std(['#f2b705', '#e8642c', '#2f8f83'][Math.floor(Math.random() * 3)], 0.8), 0.112, -0.12, 0.1, g).rotation.y = Math.PI / 2;
   },
   board(g) {
     mesh(box(0.3, 0.02, 0.24), std('#1f7a3d', 0.6), 0, 0, 0, g);
@@ -77,6 +82,9 @@ const LOOKS = {
     mesh(box(0.42, 0.02, 0.2), std('#5c5c5c', 0.6), 0, 0.15, -0.06, g);
     mesh(box(0.36, 0.01, 0.16), std('#ffffff', 0.9), 0, 0.165, -0.06, g);
     mesh(box(0.12, 0.04, 0.02), std('#3a3a3a', 0.4), 0.18, 0.08, 0.225, g);
+    mesh(box(0.44, 0.06, 0.18), std('#d2cbb8', 0.7), 0, -0.1, 0.24, g);
+    mesh(box(0.38, 0.12, 0.01), std('#ffffff', 0.9), 0, 0.2, -0.17, g).rotation.x = -0.4;
+    for (let i = 0; i < 4; i++) mesh(box(0.025, 0.012, 0.012), std(i ? '#5c5c5c' : '#3dff6b', 0.4), 0.14 + i * 0.035, 0.12, 0.2, g);
   },
   prn_mech(g) { mesh(box(0.4, 0.08, 0.14), std('#6d7378', 0.5, 0.6), 0, 0, 0, g); const r = mesh(cyl(0.03, 0.03, 0.42, 10), std('#2a2a2a', 0.8), 0, 0.05, 0, g); r.rotation.z = Math.PI / 2; },
   cab_frame(g) {

@@ -351,6 +351,8 @@ export class Game {
     const bez = (a, b, c, k) => a * (1 - k) * (1 - k) + 2 * b * (1 - k) * k + c * k * k;
     if (T.mode === 'away') { tr.visible = false; if (this.spawnQueue.length) { T.mode = 'arrive'; T.t = 0; } return; }
     tr.visible = true; T.t += dt;
+    // exhaust puffs from the stack
+    if (Math.random() < dt * 8) this.puff(tmpV2.set(0.9, 3.0, -0.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), tr.rotation.y).add(tr.position), 1, 0.7, '#6f6a64');
     if (T.mode === 'arrive') {
       const k = Math.min(1, T.t / 7);
       if (k < 0.5) { const q = k / 0.5, e = 1 - (1 - q) * (1 - q); tr.position.set(THREE.MathUtils.lerp(48, dx - 8, e), 0, -30); tr.rotation.y = -Math.PI / 2; }
