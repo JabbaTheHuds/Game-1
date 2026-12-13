@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Shift</title>
+<meta name="claude:search" content="The Last Shift is a first-person 3D industrial game played in the browser. You smash old electronics and scrap in a warehouse, collect the materials, sell them, buy stronger tools, and build conveyors, feeders and a shredder to automate the work. It looks like a warm, stylized retro factory with hazard stripes and old computer terminals, and plays like an incremental factory and destruction simulator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--or:#e8642c;--yl:#f2b705;--tl:#2f8f83;--ink:#f2efe6;--dk:#16191c;--pn:rgba(18,21,24,.82);--ln:rgba(242,239,230,.14)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#16191c;color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,h3,h4,.cond,button{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+button{font-size:18px;font-weight:700;border:0;border-radius:6px;padding:10px 18px;min-height:44px;background:var(--or);color:#fff;cursor:pointer;letter-spacing:.02em}
+button:hover{filter:brightness(1.1)}button:focus-visible,input:focus-visible{outline:3px solid var(--yl);outline-offset:2px}
+button:disabled{background:#3a3f45;color:#a8acb0;cursor:default;filter:none}
+button.ghost{background:transparent;border:2px solid var(--ln);color:var(--ink)}
+.hud{position:fixed;pointer-events:none;opacity:0;transition:opacity .4s}
+body.playing .hud{opacity:1}
+#cross{left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
+#cross::before,#cross::after{content:"";position:absolute;background:var(--ink);box-shadow:0 0 3px #000}
+#cross::before{left:10px;top:3px;width:2px;height:16px}#cross::after{top:10px;left:3px;height:2px;width:16px}
+#cashBox{left:22px;top:18px}
+#cash{font:800 46px/1 "Barlow Condensed",sans-serif;color:var(--ink);text-shadow:0 2px 0 #000a}
+#life{font-size:14px;opacity:.75}
+.pop{position:absolute;left:4px;top:46px;font:700 26px "Barlow Condensed";color:#7fd17a;animation:pop 1.4s ease-out forwards;text-shadow:0 2px 0 #000a}
+@keyframes pop{to{transform:translateY(-44px);opacity:0}}
+#goalBox{left:50%;top:16px;transform:translateX(-50%);background:var(--pn);border-left:5px solid var(--yl);padding:6px 16px;border-radius:4px;text-align:center;max-width:min(560px,70vw)}
+#goalBox small{display:block;font-size:13px;opacity:.7}
+#goal{font:700 21px "Barlow Condensed"}
+#side{right:18px;top:18px;width:230px;background:var(--pn);border-radius:6px;padding:12px 14px;font-size:14px}
+#side .row{display:flex;justify-content:space-between;gap:8px}#side b{font-family:"Barlow Condensed";font-size:18px}
+.bar{height:6px;background:#ffffff1c;border-radius:3px;margin:4px 0 8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--yl);width:0}
+#cartMats{display:none;flex-wrap:wrap;gap:4px;margin-top:6px}body.inv #cartMats{display:flex}
+.chips span,#cartMats span{font-size:13px;padding:1px 7px;border-radius:10px;background:color-mix(in srgb,var(--c) 30%,#0000);border:1px solid var(--c)}
+#prompt{left:50%;top:calc(50% + 46px);transform:translateX(-50%);background:var(--pn);padding:6px 14px;border-radius:4px;font:600 19px "Barlow Condensed";opacity:0;transition:opacity .15s;white-space:nowrap}
+#prompt.on{opacity:1}
+#target{left:calc(50% + 34px);top:calc(50% - 40px);width:250px;background:var(--pn);border-radius:6px;padding:8px 12px;opacity:0;transition:opacity .12s}
+#target.on{opacity:1}
+#tName{font:700 20px "Barlow Condensed"}#tInfo{font-size:13px;opacity:.8}#tWarn{color:#ff8a6b;font-weight:600;font-size:14px}
+#tBar{background:#e8642c}.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+#toasts{right:18px;bottom:18px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:min(460px,60vw)}
+.toast{background:var(--pn);border-left:5px solid var(--c);padding:7px 14px;border-radius:4px;font-size:15px;animation:tin .25s ease-out;transition:opacity .5s,transform .5s}
+.toast.small{font-size:13px;padding:4px 10px}.toast.big{font:700 22px "Barlow Condensed";color:var(--c)}
+.toast.out{opacity:0;transform:translateX(30px)}
+@keyframes tin{from{transform:translateX(40px);opacity:0}}
+#radio{left:18px;bottom:18px;width:min(440px,46vw);background:#1e2a30ee;border:2px solid var(--tl);border-radius:8px;padding:10px 14px 12px;pointer-events:auto;cursor:pointer;transition:transform .35s,opacity .35s}
+#radio .who{font:700 15px "Barlow Condensed";color:#7fe0c8;display:flex;align-items:center;gap:8px}
+#radio .who::before{content:"";width:9px;height:9px;border-radius:50%;background:#3dff6b;box-shadow:0 0 8px #3dff6b}
+#radio.fresh{animation:radioIn .5s ease-out}
+@keyframes radioIn{from{transform:translateY(30px);opacity:0}}
+#radio.min{transform:translateY(calc(100% - 34px));opacity:.6}
+#radioText{margin:4px 0 0;font-size:15px}
+#saved{left:22px;top:84px;font-size:13px;opacity:0;transition:opacity .3s}#saved.on{opacity:.7}
+#tool{color:var(--yl)}
+#build{left:50%;bottom:22px;transform:translateX(-50%);background:var(--pn);border:2px solid var(--yl);border-radius:8px;padding:10px 14px;text-align:center;display:none}
+#build.on{display:block}
+#buildItems{display:flex;gap:8px;justify-content:center;margin-bottom:6px}
+.bi{padding:4px 10px;border-radius:5px;background:#ffffff12;font:600 17px "Barlow Condensed"}.bi b{margin-left:6px;color:var(--yl)}
+.bi.sel{background:var(--yl);color:#1d1d1d}.bi.sel b{color:#1d1d1d}.bi.none{opacity:.4}
+#buildHint{font-size:14px;opacity:.85}
+body.playing.free #cross::before,body.playing.free #cross::after{background:var(--yl)}
+body.playing{cursor:none}body.playing .ov.on,body.playing .ov.on *{cursor:auto}
+/* overlays */
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(14,16,18,.55);backdrop-filter:blur(3px);padding:16px;z-index:5}
+.ov.on{display:flex}
+.panel{background:#1b1f23;border:2px solid #2f353b;border-radius:10px;padding:22px 26px;width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto}
+.panel h2{font-size:34px;line-height:1.05;margin:0 0 12px}
+.panel .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+#title{background:linear-gradient(90deg,rgba(18,20,22,.92) 0%,rgba(18,20,22,.7) 42%,rgba(18,20,22,0) 75%);justify-content:flex-start;padding:5vw}
+#title .t{max-width:560px}
+#title h1{font:800 clamp(56px,9vw,120px)/.9 "Barlow Condensed";margin:0;letter-spacing:-.01em;color:var(--ink)}
+#title h1 span{display:block;color:var(--or)}
+#title .tag{font:600 24px "Barlow Condensed";color:var(--yl);margin:14px 0 6px}
+#title p{max-width:460px;opacity:.85;margin:0 0 22px}
+#title .btns{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+#title .btns button{min-width:260px;text-align:left;font-size:22px}
+#continueInfo{display:block;font:500 14px Barlow;opacity:.8}
+.stripe{height:14px;width:220px;margin:0 0 22px;background:repeating-linear-gradient(-45deg,var(--yl) 0 14px,#1d1d1d 14px 28px);border-radius:2px}
+#touchNote{color:#ff8a6b;font-weight:600}
+/* terminal */
+#terminal .panel{width:min(860px,100%);background:#d9ceb2;border:0;padding:16px;border-radius:14px;box-shadow:0 20px 60px #000a}
+.screen{background:#0f3b3a;color:#dff7ea;border-radius:10px;padding:16px 18px;box-shadow:inset 0 0 40px #0008;max-height:calc(100vh - 90px);display:flex;flex-direction:column}
+.thead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:2px solid #ffffff22;padding-bottom:10px}
+.thead h2{margin:0;font-size:28px;color:#dff7ea}.thead h2 small{font-size:16px;opacity:.7;margin-left:8px;font-weight:500}
+#termCash{font:800 28px "Barlow Condensed";color:var(--yl)}
+#termTabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+#termTabs button{background:#ffffff14;color:#dff7ea;font-size:17px;min-height:40px;padding:6px 14px}
+#termTabs button.sel{background:#dff7ea;color:#0f3b3a}
+#termBody{overflow:auto;padding-right:4px}
+#termBody h4{font:700 18px "Barlow Condensed";margin:14px 0 6px;color:#7fe0c8}
+.lead{margin:0 0 10px;opacity:.85}
+.card{display:flex;gap:14px;justify-content:space-between;align-items:center;background:#ffffff0d;border-radius:8px;padding:10px 14px;margin-bottom:8px}
+.card h3{margin:0;font-size:21px}.card p{margin:2px 0;font-size:14px}.dim{opacity:.65}
+.card.owned{opacity:.55}
+.buy{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}.buy b{font:800 22px "Barlow Condensed";color:var(--yl)}
+.buy button{min-width:120px;font-size:16px;min-height:40px;padding:6px 12px}
+.mail{border-left:3px solid #7fe0c8;padding:4px 12px;margin-bottom:10px}.mail p{margin:2px 0 0;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.stats div{background:#ffffff0d;border-radius:8px;padding:8px 12px}.stats span{display:block;font-size:13px;opacity:.7}.stats b{font:800 26px "Barlow Condensed";color:var(--yl)}.stats small{display:block;font-size:12px;opacity:.6}
+.prices{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.prices div{display:flex;align-items:center;gap:8px;background:#ffffff0d;border-radius:6px;padding:6px 10px}.prices i{width:12px;height:12px;border-radius:3px}.prices b{margin-left:auto}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}
+.keys kbd{font:700 15px "Barlow Condensed";background:#2f353b;border-radius:4px;padding:2px 8px;text-align:center;white-space:nowrap}
+.set{display:grid;grid-template-columns:150px 1fr 56px;gap:10px;align-items:center;margin:10px 0}
+.set input[type=range]{width:100%;accent-color:var(--or)}
+label.chk{display:flex;gap:10px;align-items:center;margin:8px 0;min-height:32px}label.chk input{width:20px;height:20px;accent-color:var(--or)}
+#loading,#fatal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:700 28px "Barlow Condensed";background:#16191c;z-index:9}
+#fatal{display:none;flex-direction:column;padding:20px;text-align:center}#fatal.on{display:flex}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:700px){#side{width:170px}#target{display:none}#goal{font-size:17px}}
+</style>
+</head>
+<body>
+<div id="loading">Clocking in…</div>
+<div id="fatal"><h2>The Last Shift needs WebGL</h2><p></p></div>
+<canvas id="view"></canvas>
+
+<div class="hud" id="cross"></div>
+<div class="hud" id="cashBox"><div id="cash">$250</div><div id="life">Lifetime revenue $0</div></div>
+<div class="hud" id="saved">Saved</div>
+<div class="hud" id="goalBox"><small>Objective</small><div id="goal">Smash something in the delivery bay</div></div>
+<div class="hud" id="side">
+  <div class="row"><span>Tool</span><b id="tool">Basic hammer</b></div>
+  <div class="row" style="margin-top:6px"><span>Cart</span><b id="cart">0 / 40</b></div>
+  <div class="bar"><i id="cartBar"></i></div>
+  <div class="row"><span>Cart value</span><b id="cartVal">$0</b></div>
+  <div class="row"><span>Storage</span><b id="store">empty</b></div>
+  <div id="cartMats"></div>
+  <div style="opacity:.55;font-size:12px;margin-top:6px">Tab cart · T terminal · B build · H help</div>
+</div>
+<div class="hud" id="prompt"></div>
+<div class="hud" id="target"><div id="tName"></div><div class="bar"><i id="tBar"></i></div><div id="tInfo"></div><div class="chips" id="tMats"></div><div id="tWarn"></div></div>
+<div class="hud" id="toasts"></div>
+<div class="hud" id="radio" title="Click to collapse"><div class="who"><span id="radioWho">Evelyn Cross</span><span style="opacity:.6;font-weight:500">· Meridian supervisor</span></div><p id="radioText"></p></div>
+<div class="hud" id="build"><div id="buildItems"></div><div id="buildHint"></div></div>
+
+<div class="ov on" id="title">
+  <div class="t">
+    <div class="stripe"></div>
+    <h1>The Last <span>Shift</span></h1>
+    <div class="tag">Destroy everything. Question nothing.</div>
+    <p>Meridian Industries has hired you to run Decommissioning Facility 09. Smash their surplus, recover the materials, sell them, and build the machines that do it for you. You start with $250 and a hammer.</p>
+    <p id="touchNote" hidden>This prototype needs a keyboard and mouse.</p>
+    <div class="btns">
+      <button id="btnContinue" hidden>Continue shift<span id="continueInfo"></span></button>
+      <button id="btnNew">Start a new shift</button>
+      <button class="ghost" data-open="help">Controls</button>
+      <button class="ghost" data-open="settings">Settings</button>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="pause"><div class="panel">
+  <h2>Paused</h2>
+  <p>Your shift saves itself every 20 seconds and whenever you buy something.</p>
+  <div class="btns"><button id="btnResume">Resume</button><button class="ghost" data-open="help">Controls</button><button class="ghost" data-open="settings">Settings</button><button class="ghost" id="btnSaveQuit">Save and quit to title</button></div>
+</div></div>
+
+<div class="ov" id="help"><div class="panel">
+  <h2>Controls</h2>
+  <div class="keys">
+    <kbd>W A S D</kbd><span>Move · Shift sprint · Space jump · C or Ctrl crouch</span>
+    <kbd>Mouse</kbd><span>Look (click the game to capture the mouse) · arrow keys also look</span>
+    <kbd>Left click</kbd><span>Swing or cut · throw a held object</span>
+    <kbd>Right click</kbd><span>Pick up or drop an object</span>
+    <kbd>E</kbd><span>Use the terminal or the Material Exchange</span>
+    <kbd>Q · 1 2 3</kbd><span>Switch tool</span>
+    <kbd>B</kbd><span>Build mode: left click place, R rotate, Q next machine, X or right click picks a machine back up</span>
+    <kbd>R</kbd><span>Rotate a held object</span>
+    <kbd>T</kbd><span>Corporate terminal from anywhere</span>
+    <kbd>J</kbd><span>Journal of messages and finds</span>
+    <kbd>Tab</kbd><span>Show cart contents</span>
+    <kbd>F</kbd><span>Flashlight</span>
+    <kbd>Esc</kbd><span>Pause</span>
+  </div>
+  <div class="btns"><button data-close>Back</button></div>
+</div></div>
+
+<div class="ov" id="settings"><div class="panel">
+  <h2>Settings</h2>
+  <div class="set"><label for="sSens">Mouse sensitivity</label><input id="sSens" type="range" min="0.2" max="3" step="0.05"><span id="vSens"></span></div>
+  <div class="set"><label for="sFov">Field of view</label><input id="sFov" type="range" min="60" max="100" step="1"><span id="vFov"></span></div>
+  <div class="set"><label for="sVol">Volume</label><input id="sVol" type="range" min="0" max="1" step="0.05"><span id="vVol"></span></div>
+  <label class="chk"><input id="sShake" type="checkbox"> Camera shake</label>
+  <label class="chk"><input id="sBob" type="checkbox"> Head bob</label>
+  <label class="chk"><input id="sInvert" type="checkbox"> Invert vertical look</label>
+  <div class="btns"><button data-close>Done</button></div>
+</div></div>
+
+<div class="ov" id="terminal"><div class="panel"><div class="screen">
+  <div class="thead"><h2>MERIDIAN NET<small>Facility 09 contractor terminal</small></h2><div id="termCash"></div></div>
+  <div id="termTabs"><button data-tab="ship">Shipments</button><button data-tab="equip">Equipment</button><button data-tab="mail">Mail</button><button data-tab="fin">Finances</button><button data-close style="margin-left:auto;background:#ffffff14">Close · Esc</button></div>
+  <div id="termBody"></div>
+</div></div></div>
+
+<div class="ov" id="journal"><div class="panel">
+  <h2>Journal</h2><div id="jBody"></div>
+  <div class="btns"><button data-close>Close</button></div>
+</div></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
