@@ -113,6 +113,45 @@ body.playing{cursor:none}body.playing .ov.on,body.playing .ov.on *{cursor:auto}
 label.chk{display:flex;gap:10px;align-items:center;margin:8px 0;min-height:32px}label.chk input{width:20px;height:20px;accent-color:var(--or)}
 #loading,#fatal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:700 28px "Barlow Condensed";background:#16191c;z-index:9}
 #fatal{display:none;flex-direction:column;padding:20px;text-align:center}#fatal.on{display:flex}
+/* phone build */
+#touchUI{display:none}
+body.touch.playing #touchUI{display:block}
+body.touch{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#touchUI button{position:fixed;background:rgba(18,21,24,.6);border:2px solid rgba(242,239,230,.35);color:var(--ink);border-radius:50%;width:62px;height:62px;padding:0;font-size:15px;z-index:3;pointer-events:auto}
+#touchUI button.dn{background:var(--or);border-color:var(--or)}
+#tbtns button[data-b=smash]{width:92px;height:92px;font-size:19px;right:calc(24px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));background:rgba(232,100,44,.75)}
+#tbtns button[data-b=grab]{right:calc(128px + env(safe-area-inset-right));bottom:calc(28px + env(safe-area-inset-bottom))}
+#tbtns button[data-b=jump]{right:calc(34px + env(safe-area-inset-right));bottom:calc(134px + env(safe-area-inset-bottom))}
+#tbtns button[data-b=use]{right:calc(118px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));background:rgba(47,143,131,.75)}
+#tbtns button[data-b=tool]{right:calc(198px + env(safe-area-inset-right));bottom:calc(28px + env(safe-area-inset-bottom));width:52px;height:52px;font-size:13px}
+#tbtns button[data-b=build]{right:calc(190px + env(safe-area-inset-right));bottom:calc(92px + env(safe-area-inset-bottom));width:52px;height:52px;font-size:13px}
+#tbtns button[data-b=rot]{right:calc(110px + env(safe-area-inset-right));bottom:calc(176px + env(safe-area-inset-bottom));width:52px;height:52px;font-size:13px}
+#ttop button{top:calc(10px + env(safe-area-inset-top));width:auto;height:40px;min-height:40px;border-radius:20px;padding:0 14px;font-size:15px}
+#ttop button[data-b=term]{right:calc(260px + env(safe-area-inset-right))}#ttop button[data-b=pause]{right:calc(170px + env(safe-area-inset-right))}
+#stick{position:fixed;width:140px;height:140px;border-radius:50%;border:2px solid rgba(242,239,230,.35);background:rgba(18,21,24,.25);left:calc(30px + env(safe-area-inset-left));bottom:calc(30px + env(safe-area-inset-bottom));pointer-events:none;opacity:.5}
+#stick.on{opacity:1;bottom:auto}
+#knob{position:absolute;left:45px;top:45px;width:50px;height:50px;border-radius:50%;background:rgba(242,239,230,.7)}
+body.touch #radio{bottom:auto;top:calc(52px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));width:min(270px,36vw);padding:5px 9px}
+body.touch #radio .who{font-size:12px}body.touch #radio .who span+span{display:none}body.touch #radioText{font-size:12px;line-height:1.3;margin-top:2px}
+body.touch #radio.min{transform:translateY(-6px);opacity:.75}body.touch #radio.min #radioText{display:none}
+body.touch #cashBox{top:calc(8px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left))}body.touch #cash{font-size:28px}body.touch #life,body.touch #saved{display:none}
+body.touch #goalBox{top:calc(8px + env(safe-area-inset-top));max-width:34vw;padding:3px 10px;border-left-width:4px}body.touch #goalBox small{display:none}body.touch #goal{font-size:14px;line-height:1.2}
+body.touch #side{top:calc(56px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:140px;font-size:12px;padding:6px 9px}body.touch #side b{font-size:14px}
+body.touch #side>.row:nth-of-type(3),body.touch #side>.row:nth-of-type(4),body.touch #side>div:last-child{display:none}body.touch #side .bar{margin-bottom:0}
+body.touch #ttop button[data-b=term]{right:calc(96px + env(safe-area-inset-right))}body.touch #ttop button[data-b=pause]{right:calc(12px + env(safe-area-inset-right))}
+body.touch #tbtns button[data-b=rot]{right:calc(196px + env(safe-area-inset-right));bottom:calc(156px + env(safe-area-inset-bottom))}
+body.touch #toasts{bottom:auto;top:calc(50px + env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%);align-items:center;max-width:40vw}body.touch .toast{font-size:12px;padding:3px 9px}body.touch .toast:nth-child(n+3){display:none}body.touch .toast.big{font-size:15px}
+body.touch #target{display:none}
+body.touch #prompt{top:calc(50% + 30px);font-size:15px}
+body.touch #title{padding:14px 20px;background:rgba(18,21,24,.85);align-items:flex-start;overflow:auto}body.touch #title .stripe{display:none}body.touch #title h1{font-size:44px}body.touch #title h1 span{display:inline;margin-left:10px}
+body.touch #title .tag{font-size:18px;margin:6px 0}body.touch #title p{font-size:13px;margin-bottom:10px;max-width:520px}
+body.touch #title .btns{flex-direction:row;flex-wrap:wrap}body.touch #title .btns button{min-width:0;font-size:17px}
+body.touch .ov .panel{padding:10px}body.touch .panel h2{font-size:24px}
+body.touch #terminal .panel{padding:8px;border-radius:10px}body.touch .screen{max-height:calc(100vh - 24px);padding:10px 12px}body.touch .thead h2{font-size:20px}body.touch .thead h2 small{display:none}body.touch #termCash{font-size:20px}
+body.touch #termTabs{margin:6px 0}body.touch #termTabs button{font-size:14px;min-height:34px;padding:4px 10px}body.touch .card{padding:7px 10px}body.touch .card h3{font-size:17px}body.touch .card p{font-size:12px}
+
+#turn{display:none}
+@media (orientation:portrait){body.touch #turn{display:flex;position:fixed;inset:0;z-index:8;background:#16191c;align-items:center;justify-content:center;text-align:center;padding:30px;font:700 26px 'Barlow Condensed'}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:700px){#side{width:170px}#target{display:none}#goal{font-size:17px}}
 </style>
@@ -121,6 +160,7 @@ label.chk{display:flex;gap:10px;align-items:center;margin:8px 0;min-height:32px}
 <div id="loading">Clocking in…</div>
 <div id="fatal"><h2>The Last Shift needs WebGL</h2><p></p></div>
 <canvas id="view"></canvas>
+<div id="turn">Turn your phone sideways to play</div>
 
 <div class="hud" id="cross"></div>
 <div class="hud" id="cashBox"><div id="cash">$250</div><div id="life">Lifetime revenue $0</div></div>

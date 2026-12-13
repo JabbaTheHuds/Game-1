@@ -16,12 +16,16 @@ const models = {
   },
 };
 
-const res = await build({ plugins: [models], entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', target: 'es2020', write: false, legalComments: 'none' });
-const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-const html = readFileSync('index.html', 'utf8').replace('<script type="module" src="./src/main.js"></script>', () => `<script>${js}</script>`);
+// index.html is the desktop game; mobile.html is the phone build with touch controls.
 mkdirSync('dist', { recursive: true });
-writeFileSync('dist/index.html', html);
-console.log(`dist/index.html ${(html.length / 1024).toFixed(0)} KB`);
+for (const [out, mobile] of [['index.html', false], ['mobile.html', true]]) {
+  const res = await build({ plugins: [models], entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', target: 'es2020', write: false, legalComments: 'none', define: { __MOBILE__: String(mobile) } });
+  const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+  let html = readFileSync('index.html', 'utf8').replace('<script type="module" src="./src/main.js"></script>', () => `<script>${js}</script>`);
+  if (mobile) html = html.replace('content="width=device-width, initial-scale=1"', 'content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"');
+  writeFileSync('dist/' + out, html);
+  console.log(`dist/${out} ${(html.length / 1024).toFixed(0)} KB`);
+}
 
 if (process.argv.includes('--serve')) {
   createServer((req, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end(readFileSync('dist/index.html')); }).listen(8080);

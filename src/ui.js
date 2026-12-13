@@ -42,7 +42,7 @@ export class UI {
     if (st.goal) $('goal').textContent = st.goal;
     r.classList.remove('min'); r.classList.toggle('fresh', !!fresh);
     clearTimeout(this.radioT);
-    this.radioT = setTimeout(() => r.classList.add('min'), fresh ? 16000 : 6000);
+    this.radioT = setTimeout(() => r.classList.add('min'), document.body.classList.contains('touch') ? 9000 : fresh ? 16000 : 6000);
   }
   hitMarker() { const c = $('cross'); c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); }
   saved() { const s = $('saved'); s.classList.add('on'); clearTimeout(this.saveT); this.saveT = setTimeout(() => s.classList.remove('on'), 1200); }

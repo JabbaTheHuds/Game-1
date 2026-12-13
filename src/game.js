@@ -564,12 +564,13 @@ export class Game {
       const kl = (k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0), ku = (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0);
       p.yaw += kl * dt * 2.2; p.pitch = THREE.MathUtils.clamp(p.pitch + ku * dt * 1.6, -1.5, 1.5);
     }
-    const f = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), s = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    let f = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), s = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    if (this.stick) { f -= this.stick.y; s += this.stick.x; } // analog touch stick, -1..1
     const crouch = k.has('ControlLeft') || k.has('KeyC');
     p.crouch += ((crouch ? 1 : 0) - p.crouch) * Math.min(1, dt * 12);
     const sprint = k.has('ShiftLeft') || k.has('ShiftRight');
     const speed = (crouch ? 2.6 : sprint ? 8.2 : 5.2) * S.speedMul(this.s);
-    const len = Math.hypot(f, s) || 1;
+    const len = Math.max(1, Math.hypot(f, s));
     const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
     const vx = ((-sin * f) + (cos * s)) / len * speed, vz = ((-cos * f) - (sin * s)) / len * speed;
     const moving = f || s;

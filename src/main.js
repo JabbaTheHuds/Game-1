@@ -4,10 +4,14 @@ import { Game, initAudio } from './game.js';
 import { setVolume } from './audio.js';
 import { UI } from './ui.js';
 import { loadModels } from './assets.js';
+import { setupTouch } from './touch.js';
+
+/* global __MOBILE__ */
+const MOBILE = typeof __MOBILE__ !== 'undefined' && __MOBILE__; // set by the phone build
 
 const $ = (id) => document.getElementById(id);
-const SET_KEY = 'lastshift.settings.v1';
-const settings = { sens: 1, fov: 75, shake: true, bob: true, invert: false, vol: 0.5, quality: 'high', qualityLocked: false };
+const SET_KEY = MOBILE ? 'lastshift.settings.mobile.v1' : 'lastshift.settings.v1';
+const settings = { sens: 1, fov: MOBILE ? 70 : 75, shake: true, bob: true, invert: false, vol: 0.5, quality: MOBILE ? 'low' : 'high', qualityLocked: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch { /* defaults */ }
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch { /* ignore */ } };
 
@@ -24,6 +28,7 @@ try { game = new Game(canvas, ui, settings); }
 catch (err) { $('fatal').classList.add('on'); $('fatal').querySelector('p').textContent = 'This browser could not start WebGL: ' + err.message; throw err; }
 ui.attach(game);
 game.onQuality = () => saveSettings();
+if (MOBILE) setupTouch(game, ui, () => started);
 window.__game = game; // handy for debugging and automated tests
 
 let saved = null;
@@ -32,6 +37,7 @@ if (saved) { $('btnContinue').hidden = false; $('continueInfo').textContent = `$
 
 let locked = false, fallbackLook = false, started = false;
 function lock() {
+  if (MOBILE) return;
   if (!started || ui.anyOpen()) return;
   try {
     const p = canvas.requestPointerLock?.();
@@ -153,5 +159,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) $('touchNote').hidden = false;
+if (!MOBILE && matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) $('touchNote').hidden = false;
 }
