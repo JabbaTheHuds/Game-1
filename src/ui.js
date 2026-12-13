@@ -44,6 +44,7 @@ export class UI {
     clearTimeout(this.radioT);
     this.radioT = setTimeout(() => r.classList.add('min'), fresh ? 16000 : 6000);
   }
+  hitMarker() { const c = $('cross'); c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); }
   saved() { const s = $('saved'); s.classList.add('on'); clearTimeout(this.saveT); this.saveT = setTimeout(() => s.classList.remove('on'), 1200); }
 
   // ---------- per-frame HUD (throttled) ----------
@@ -57,6 +58,8 @@ export class UI {
     else if (g.focus) prompt = g.focus.passive ? g.focus.label : `E · ${g.focus.label}`;
     $('prompt').textContent = prompt; $('prompt').classList.toggle('on', !!prompt);
     const tgt = g.target && !g.build.on ? g.target.e : null;
+    const cr = document.getElementById('cross');
+    cr.classList.toggle('aim', !!tgt); cr.classList.toggle('tough', !!tgt && (tgt.def.tier || 1) > TOOLS[s.tool].tier);
     const tp = $('target');
     if (tgt) {
       const d = tgt.def, tool = TOOLS[s.tool], tough = (d.tier || 1) > tool.tier;

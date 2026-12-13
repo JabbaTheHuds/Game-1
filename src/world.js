@@ -4,6 +4,7 @@ import * as CANNON from 'cannon-es';
 import * as TX from './textures.js';
 import { mesh, rbox, box, cyl, std, mat } from './models.js';
 import { model } from './assets.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const ROOM = { x0: -20, x1: 20, z0: -15, z1: 15, h: 8 };
 export const BAY = { x0: -19, x1: -7, z0: -14.5, z1: -5 };
@@ -23,7 +24,7 @@ export function buildWorld(scene, world, physMat) {
 
   // Floor
   const floorTex = TX.concrete('#8e8a83', 10);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 30), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.92 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 30), new THREE.MeshStandardMaterial({ map: floorTex, normalMap: TX.concreteNormal([10, 10]), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.82 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   const fb = new CANNON.Body({ mass: 0, material: physMat, shape: new CANNON.Plane() });
   fb.quaternion.setFromEuler(-Math.PI / 2, 0, 0); world.addBody(fb);
@@ -44,12 +45,16 @@ export function buildWorld(scene, world, physMat) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.156), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.9 }));
     p.rotation.x = -Math.PI / 2; p.rotation.z = rot; p.position.set(x, 0.014, z); scene.add(p);
   };
+  // painted walkway from the terminal to the exchange
+  const dash = std('#bdb6a8', 0.9);
+  for (let x = -17.5; x < 17.5; x += 1.4) for (const z of [3.0, 5.6]) { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.12), dash); d.rotation.x = -Math.PI / 2; d.position.set(x, 0.012, z); d.receiveShadow = true; scene.add(d); }
+  for (let x = -14; x < 16; x += 7) { const a = new THREE.Mesh(new THREE.CircleGeometry(0.35, 3), dash); a.rotation.x = -Math.PI / 2; a.rotation.z = x % 2 ? 0 : Math.PI; a.position.set(x, 0.013, 4.3); scene.add(a); }
   floorText('DELIVERY BAY', (BAY.x0 + BAY.x1) / 2, BAY.z1 - 0.9, 7, 0, '#f2b705');
   floorText('PROCESSING AREA', (BUILD.x0 + BUILD.x1) / 2, BUILD.z1 - 0.9, 8);
 
   // Walls: corrugated metal over a concrete base
-  const wallMat = new THREE.MeshStandardMaterial({ map: TX.corrugated(), roughness: 0.7, metalness: 0.3 });
-  const baseMat = new THREE.MeshStandardMaterial({ map: TX.concrete('#8e8a84', 3), roughness: 0.95 });
+  const wallMat = new THREE.MeshStandardMaterial({ map: TX.corrugated(), normalMap: TX.corrugatedNormal([10, 2]), normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.55, metalness: 0.45 });
+  const baseMat = new THREE.MeshStandardMaterial({ map: TX.concrete('#7f7b75', 3), normalMap: TX.concreteNormal([3, 1]), roughness: 0.95 });
   const wall = (x, z, w, d, rotY) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, ROOM.h, d), wallMat); m.position.set(x, ROOM.h / 2, z); m.receiveShadow = true; scene.add(m);
     const b = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 1.2, d + 0.02), baseMat); b.position.set(x, 0.6, z); b.receiveShadow = true; scene.add(b);
@@ -165,16 +170,18 @@ export function buildWorld(scene, world, physMat) {
     return m;
   };
   for (const [x, z, r] of [[12.6, 13.6, 0], [13.4, 13.9, 1], [13.0, 12.9, 2], [-18.6, -1.2, 0], [-18.6, -2.0, 1]]) prop('survival-barrel', x, z, 0.95, r, true);
-  prop('factory-box-large', 17.6, 13.4, 1.1, 0); prop('factory-box-large', 17.6, 13.4, 1.1, 0.2, false, 1.1); prop('factory-box-wide', 15.6, 13.5, 1.1, 0);
+  prop('factory-box-large', 10.6, 13.6, 1.1, 0); prop('factory-box-large', 10.6, 13.6, 1.1, 0.2, false, 1.1); prop('factory-box-wide', 4.4, 13.7, 1.1, 0);
   prop('factory-box-large', -18.4, 9.6, 1.1, Math.PI / 2); prop('factory-box-wide', -18.3, 11.6, 1.1, Math.PI / 2);
   prop('car-tractor-shovel', 7.5, 12.6, 2.3, Math.PI / 2);
   prop('survival-workbench-anvil', -4.6, -13.9, 1.05, 0); prop('survival-workbench-grind', -2.4, -13.9, 1.05, 0);
   prop('factory-lever-single', 16.3, -13.9, 1.2, 0);
-  prop('furniture-trashcan', 17.4, 9.2, 0.9, 0); prop('factory-warning-traffic', -6.8, -4.6, 1.2, 0); prop('factory-warning-traffic', -19.2, -4.6, 1.2, 0);
+  prop('furniture-trashcan', 13.4, 9.6, 0.9, 0); prop('factory-warning-traffic', -6.8, -4.6, 1.2, 0); prop('factory-warning-traffic', -19.2, -4.6, 1.2, 0);
   // overhead pipework along the north and east walls
   for (let x = -18; x <= 18; x += 4) { if (Math.abs(x - BAY_DOOR.x) < 3.5) continue; const m = model('factory-pipe-large-long', { size: [4, null, null] }); m.scale.set(1, 0.28, 0.28); m.position.set(x, 6.4, ROOM.z0 + 0.5); scene.add(m); }
   for (let z = -12; z <= 12; z += 4) { const m = model('factory-pipe-large-long', { size: [4, null, null] }); m.scale.set(1, 0.28, 0.28); m.rotation.y = Math.PI / 2; m.position.set(ROOM.x1 - 0.5, 6.8, z); scene.add(m); }
   const crane = model('factory-crane-magnet', { size: [null, 1.6, null] }); crane.position.set(6, ROOM.h - 2.4, -9); scene.add(crane);
+
+  const atmos = decorate(scene, addStatic, colliders);
 
   // Roof: trusses, skylights, hanging lamps
   const roof = new THREE.Mesh(new THREE.PlaneGeometry(40.8, 30.8), new THREE.MeshStandardMaterial({ color: '#4b5258', roughness: 0.9, side: THREE.DoubleSide }));
@@ -193,17 +200,153 @@ export function buildWorld(scene, world, physMat) {
     mesh(cyl(0.02, 0.02, 1.6, 4), std('#222', 0.6), x, ROOM.h - 0.8, z, scene);
     const shade = mesh(cyl(0.18, 0.7, 0.45, 16, true), std('#2f8f83', 0.5, 0.3), x, ROOM.h - 1.8, z, scene); shade.castShadow = false;
     mesh(new THREE.SphereGeometry(0.16, 12, 8), lampMat, x, ROOM.h - 2.0, z, scene).castShadow = false;
-    const pl = new THREE.PointLight('#ffd9a0', 22, 16, 1.6); pl.position.set(x, ROOM.h - 2.3, z); scene.add(pl);
+    const pl = new THREE.PointLight('#ffcf8a', 34, 15, 1.7); pl.position.set(x, ROOM.h - 2.3, z); scene.add(pl);
   }
 
   // Global light
-  scene.add(new THREE.HemisphereLight('#fff1dc', '#5a5248', 1.1));
-  const sun = new THREE.DirectionalLight('#fff0d8', 1.6);
+  scene.add(new THREE.HemisphereLight('#fff1dc', '#4a443c', 0.75));
+  const sun = new THREE.DirectionalLight('#ffe9cc', 1.5);
   sun.position.set(8, 20, 6); sun.target.position.set(0, 0, 0);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 17, bottom: -17, near: 1, far: 50 });
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
 
-  return { colliders, inter, chute, door, doorBody, bayLamp, lampOn: lampMat, truck };
+  bakeStatic(scene, [door, truck, bayLamp]);
+  return { colliders, inter, chute, door, doorBody, bayLamp, lampOn: lampMat, truck, atmos };
+}
+
+// Structure, windows, grime, posters, light shafts and dust.
+function decorate(scene, addStatic) {
+  const steel = std('#2f6f9e', 0.5, 0.5);
+  const hz = new THREE.MeshStandardMaterial({ map: TX.hazard(1, 3), roughness: 0.7 });
+  const column = (x, z, alongX) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); if (!alongX) g.rotation.y = Math.PI / 2;
+    mesh(box(0.42, ROOM.h, 0.07), steel, 0, ROOM.h / 2, -0.17, g); mesh(box(0.42, ROOM.h, 0.07), steel, 0, ROOM.h / 2, 0.17, g); mesh(box(0.08, ROOM.h, 0.34), steel, 0, ROOM.h / 2, 0, g);
+    mesh(box(0.5, 1.1, 0.46), hz, 0, 0.55, 0, g);
+    mesh(box(0.7, 0.05, 0.6), std('#5f656b', 0.6, 0.6), 0, 0.025, 0, g);
+    scene.add(g);
+    addStatic(x, 0.55, z, alongX ? 0.5 : 0.46, 1.1, alongX ? 0.46 : 0.5);
+  };
+  for (const x of [-16, -8, 0, 16]) column(x, ROOM.z0 + 0.25, true);
+  for (const x of [-16, -8, 0, 8, 16]) column(x, ROOM.z1 - 0.25, true);
+  for (const z of [-8, 0, 11]) column(ROOM.x0 + 0.25, z, false);
+  for (const z of [-8, 3, 11]) column(ROOM.x1 - 0.25, z, false);
+
+  // supervisor's cabin in the south-east corner
+  {
+    const X0 = 14.2, X1 = ROOM.x1 - 0.05, Z0 = 9.8, Z1 = ROOM.z1 - 0.05, H = 3.1, cx = (X0 + X1) / 2, cz = (Z0 + Z1) / 2;
+    const panel = std('#e6e0d0', 0.7, 0.1), trim = std('#2f8f83', 0.5, 0.3);
+    const lit = new THREE.MeshStandardMaterial({ color: '#ffe7b0', emissive: '#ffcf7a', emissiveIntensity: 0.9, roughness: 0.3 });
+    mesh(box(X1 - X0, H, 0.12), panel, cx, H / 2, Z0, scene);
+    mesh(box(0.12, H, Z1 - Z0), panel, X0, H / 2, cz, scene);
+    mesh(box(X1 - X0 + 0.3, 0.2, Z1 - Z0 + 0.3), trim, cx, H + 0.1, cz, scene);
+    mesh(box(X1 - X0, 0.25, 0.14), trim, cx, 0.12, Z0, scene); mesh(box(0.14, 0.25, Z1 - Z0), trim, X0, 0.12, cz, scene);
+    for (const x of [X0 + 1.2, X0 + 3.0]) { mesh(box(1.4, 1.0, 0.04), lit, x, 1.75, Z0 - 0.07, scene); mesh(box(1.5, 0.08, 0.1), trim, x, 1.22, Z0 - 0.1, scene); }
+    mesh(box(0.04, 1.0, 2.2), lit, X0 - 0.07, 1.75, cz + 0.4, scene);
+    mesh(box(0.9, 2.1, 0.05), std('#2f6f9e', 0.5, 0.3), X1 - 0.9, 1.05, Z0 - 0.08, scene);
+    mesh(cyl(0.03, 0.03, 0.12, 8), std('#cfd3d6', 0.2, 0.9), X1 - 1.2, 1.05, Z0 - 0.14, scene).rotation.x = Math.PI / 2;
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), new THREE.MeshStandardMaterial({ map: TX.sign('SUPERVISOR', '', '#1e2a30', '#f2efe6', 1024, 256) }));
+    sg.position.set(X1 - 0.9, 2.5, Z0 - 0.08); sg.rotation.y = Math.PI; scene.add(sg);
+    const ac = new THREE.Group(); ac.position.set(cx - 0.6, H + 0.2, cz); scene.add(ac);
+    mesh(box(1.4, 0.7, 1.0), std('#9aa0a6', 0.5, 0.6), 0, 0.35, 0, ac);
+    const fan = mesh(new THREE.CircleGeometry(0.3, 18), mat('grilleAc', { map: TX.grille() }), 0, 0.71, 0, ac); fan.rotation.x = -Math.PI / 2;
+    const glow = new THREE.PointLight('#ffcf7a', 3, 4, 2); glow.position.set(X0 - 0.6, 1.8, Z0 - 0.6); scene.add(glow);
+    addStatic(cx, H / 2, cz, X1 - X0, H, Z1 - Z0);
+  }
+
+  // high clerestory windows on the long side walls
+  const glass = new THREE.MeshStandardMaterial({ color: '#cfe6ee', emissive: '#d8ecf2', emissiveIntensity: 0.55, roughness: 0.2 });
+  const frame = std('#2a2c2f', 0.5, 0.6);
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? ROOM.x0 + 0.02 : ROOM.x1 - 0.02;
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(26, 1.3), glass); win.position.set(x, 6.15, -1); win.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(win);
+    for (let z = -14; z <= 12; z += 2) mesh(box(0.08, 1.5, 0.1), frame, x, 6.15, z, scene);
+    mesh(box(0.1, 0.1, 26.2), frame, x, 6.85, -1, scene); mesh(box(0.1, 0.1, 26.2), frame, x, 5.45, -1, scene);
+  }
+
+  // grime and oil on the floor
+  const stains = [TX.stain(1), TX.stain(2), TX.stain(3)];
+  const rng = (a, b) => a + Math.random() * (b - a);
+  for (let i = 0; i < 22; i++) {
+    const sz = rng(1.2, 4), p = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), new THREE.MeshStandardMaterial({ map: stains[i % 3], transparent: true, depthWrite: false, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -1 }));
+    p.rotation.x = -Math.PI / 2; p.rotation.z = rng(0, 6); p.position.set(rng(-19, 19), 0.011, rng(-14, 14)); p.receiveShadow = true; scene.add(p);
+  }
+
+  // posters and wall kit
+  const posterAt = (tex, x, y, z, ry) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.55), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })); p.position.set(x, y, z); p.rotation.y = ry; scene.add(p); };
+  posterAt(TX.poster('SAFETY RECORD', '0', 'days since the last\nincident at Facility 09'), -4, 2.6, ROOM.z1 - 0.02, Math.PI);
+  posterAt(TX.poster('MERIDIAN', 'M', 'Progress without\nquestions', '#1e2a30', '#f2efe6', '#e8642c'), 3.5, 2.6, ROOM.z1 - 0.02, Math.PI);
+  posterAt(TX.poster('REMINDER', 'ID', 'Wear your badge\nat all times', '#f2b705', '#1d1d1d', '#1d1d1d'), ROOM.x0 + 0.02, 2.6, -4.5, Math.PI / 2);
+  posterAt(TX.poster('NOTICE', '!', 'Unlabelled items go\nstraight to processing', '#f2efe6', '#1e2a30', '#2f8f83'), ROOM.x1 - 0.02, 2.6, -4, -Math.PI / 2);
+  const ext = (x, z, ry) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    mesh(cyl(0.11, 0.11, 0.5, 14), std('#c62f2a', 0.35, 0.2), 0, 1.0, 0.15, g); mesh(cyl(0.04, 0.05, 0.1, 10), std('#222', 0.4), 0, 1.3, 0.15, g);
+    mesh(box(0.3, 0.3, 0.02), std('#c62f2a', 0.6), 0, 1.75, 0.02, g);
+  };
+  ext(-8, ROOM.z1 - 0.1, Math.PI); ext(8, ROOM.z1 - 0.1, Math.PI); ext(ROOM.x0 + 0.1, 0, Math.PI / 2); ext(ROOM.x1 - 0.1, -8, -Math.PI / 2);
+  for (const [x, z, ry] of [[-11, ROOM.z1 - 0.06, Math.PI], [ROOM.x1 - 0.06, 11, -Math.PI / 2]]) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    mesh(box(0.6, 0.8, 0.2), std('#8d949b', 0.5, 0.6), 0, 1.7, 0.1, g); mesh(box(0.1, 0.1, 0.02), std('#f2b705', 0.6), 0, 1.85, 0.21, g);
+    mesh(cyl(0.04, 0.04, 6, 8), std('#5f656b', 0.5, 0.6), 0.2, 5.1, 0.08, g);
+  }
+
+  // light shafts from the skylights, leaning with the sun
+  const shaftMat = new THREE.MeshBasicMaterial({ map: TX.shaftTex(), color: '#ffe4b8', transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const lean = new THREE.Vector3(-8, -20, -6).normalize();
+  const k = (ROOM.h - 0.2) / -lean.y, dx = lean.x * k, dz = lean.z * k;
+  for (const [x, z] of [[-12, -6], [-4, -12], [-4, 0], [4, -6], [4, 6], [12, 0], [12, -12], [-12, 6]]) {
+    const pos = [], uv = [];
+    const quad = (ax, az) => {
+      const t1 = [x - ax, ROOM.h, z - az], t2 = [x + ax, ROOM.h, z + az], b1 = [x - ax + dx, 0.2, z - az + dz], b2 = [x + ax + dx, 0.2, z + az + dz];
+      pos.push(...t1, ...b1, ...t2, ...t2, ...b1, ...b2); uv.push(0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0);
+    };
+    quad(1.25, 0); quad(0, 1.75);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const m = new THREE.Mesh(geo, shaftMat); m.renderOrder = 5; scene.add(m);
+  }
+
+  // floating dust
+  const n = 900, dpos = new Float32Array(n * 3), seed = new Float32Array(n);
+  for (let i = 0; i < n; i++) { dpos[i * 3] = rng(ROOM.x0, ROOM.x1); dpos[i * 3 + 1] = rng(0.3, ROOM.h - 0.5); dpos[i * 3 + 2] = rng(ROOM.z0, ROOM.z1); seed[i] = Math.random() * 100; }
+  const dgeo = new THREE.BufferGeometry(); dgeo.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
+  const dust = new THREE.Points(dgeo, new THREE.PointsMaterial({ size: 0.05, map: TX.softDot(), color: '#ffe8c8', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  dust.frustumCulled = false; scene.add(dust);
+  return {
+    update(t, dt) {
+      for (let i = 0; i < n; i++) {
+        const s = seed[i];
+        dpos[i * 3] += Math.sin(t * 0.13 + s) * dt * 0.05;
+        dpos[i * 3 + 1] += (Math.sin(t * 0.21 + s * 1.7) * 0.04 - 0.008) * dt;
+        dpos[i * 3 + 2] += Math.cos(t * 0.11 + s) * dt * 0.05;
+        if (dpos[i * 3 + 1] < 0.2) dpos[i * 3 + 1] = ROOM.h - 0.6;
+      }
+      dgeo.attributes.position.needsUpdate = true;
+    },
+  };
+}
+
+// Merge every static mesh that shares a material into one draw call.
+function bakeStatic(scene, keep) {
+  scene.updateMatrixWorld(true);
+  const skip = new Set();
+  for (const k of keep) k.traverse((o) => skip.add(o));
+  const groups = new Map(), victims = [];
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isSprite || skip.has(o) || Array.isArray(o.material) || o.material.transparent) return;
+    const g = o.geometry, keys = Object.keys(g.attributes).sort().join(',');
+    if (!g.attributes.normal) return;
+    const key = `${o.material.uuid}|${keys}|${!!g.index}|${o.castShadow}|${o.receiveShadow}`;
+    if (!groups.has(key)) groups.set(key, { mat: o.material, cast: o.castShadow, recv: o.receiveShadow, geos: [] });
+    const geo = g.clone(); geo.applyMatrix4(o.matrixWorld);
+    for (const n of Object.keys(geo.morphAttributes)) delete geo.morphAttributes[n];
+    groups.get(key).geos.push(geo); victims.push(o);
+  });
+  for (const o of victims) o.parent.remove(o);
+  for (const { mat, cast, recv, geos } of groups.values()) {
+    const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+    if (!merged) continue;
+    const m = new THREE.Mesh(merged, mat); m.castShadow = cast; m.receiveShadow = recv; m.matrixAutoUpdate = false;
+    scene.add(m);
+  }
 }

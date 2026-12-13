@@ -22,6 +22,9 @@ body.playing .hud{opacity:1}
 #cross{left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
 #cross::before,#cross::after{content:"";position:absolute;background:var(--ink);box-shadow:0 0 3px #000}
 #cross::before{left:10px;top:3px;width:2px;height:16px}#cross::after{top:10px;left:3px;height:2px;width:16px}
+#cross{transition:transform .12s}#cross.aim{transform:scale(1.35) rotate(45deg)}#cross.aim::before,#cross.aim::after{background:var(--yl)}
+#cross.tough::before,#cross.tough::after{background:#ff6b4a}
+#cross.hit{animation:hit .18s ease-out}@keyframes hit{50%{transform:scale(1.8) rotate(45deg)}}
 #cashBox{left:22px;top:18px}
 #cash{font:800 46px/1 "Barlow Condensed",sans-serif;color:var(--ink);text-shadow:0 2px 0 #000a}
 #life{font-size:14px;opacity:.75}
@@ -106,6 +109,7 @@ body.playing{cursor:none}body.playing .ov.on,body.playing .ov.on *{cursor:auto}
 .keys kbd{font:700 15px "Barlow Condensed";background:#2f353b;border-radius:4px;padding:2px 8px;text-align:center;white-space:nowrap}
 .set{display:grid;grid-template-columns:150px 1fr 56px;gap:10px;align-items:center;margin:10px 0}
 .set input[type=range]{width:100%;accent-color:var(--or)}
+.set select{font:16px Barlow;min-height:40px;border-radius:6px;background:#2f353b;color:var(--ink);border:1px solid #444;padding:4px 8px}
 label.chk{display:flex;gap:10px;align-items:center;margin:8px 0;min-height:32px}label.chk input{width:20px;height:20px;accent-color:var(--or)}
 #loading,#fatal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:700 28px "Barlow Condensed";background:#16191c;z-index:9}
 #fatal{display:none;flex-direction:column;padding:20px;text-align:center}#fatal.on{display:flex}
@@ -181,6 +185,7 @@ label.chk{display:flex;gap:10px;align-items:center;margin:8px 0;min-height:32px}
 
 <div class="ov" id="settings"><div class="panel">
   <h2>Settings</h2>
+  <div class="set"><label for="sQual">Graphics</label><select id="sQual"><option value="high">High: ambient occlusion and glow</option><option value="medium">Medium: glow</option><option value="low">Low: fastest</option></select><span></span></div>
   <div class="set"><label for="sSens">Mouse sensitivity</label><input id="sSens" type="range" min="0.2" max="3" step="0.05"><span id="vSens"></span></div>
   <div class="set"><label for="sFov">Field of view</label><input id="sFov" type="range" min="60" max="100" step="1"><span id="vFov"></span></div>
   <div class="set"><label for="sVol">Volume</label><input id="sVol" type="range" min="0" max="1" step="0.05"><span id="vVol"></span></div>

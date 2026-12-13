@@ -6,8 +6,33 @@ import * as S from './state.js';
 import { buildLook, buildChunk, buildTreasure, buildBadge, mesh, box, cyl, std, mat, rbox } from './models.js';
 import { buildWorld, ROOM, BAY_DOOR, SPAWN } from './world.js';
 import * as MC from './machines.js';
+import * as TX from './textures.js';
 import { model } from './assets.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+
+// Warm industrial grade + vignette, applied after tone mapping.
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, vig: { value: 0.32 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float vig; varying vec2 vUv;
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+      vec3 shadows = vec3(0.92, 0.98, 1.06), highs = vec3(1.05, 1.0, 0.93);
+      c.rgb *= mix(shadows, highs, smoothstep(0.1, 0.8, l));
+      c.rgb = mix(vec3(l), c.rgb, 1.08);
+      c.rgb = (c.rgb - 0.5) * 1.05 + 0.5;
+      float d = distance(vUv, vec2(0.5));
+      c.rgb *= 1.0 - vig * smoothstep(0.35, 0.85, d);
+      gl_FragColor = c;
+    }`,
+};
 import { sfx, initAudio, setGrind } from './audio.js';
 
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
@@ -53,6 +78,8 @@ export class Game {
     this.makeFlashlight();
     this.particlePool();
     this.world.addEventListener('preStep', () => this.preStep());
+    this.setupPost();
+    this.setQuality(settings.quality || 'high');
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -62,6 +89,64 @@ export class Game {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    if (this.composer) {
+      this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h);
+    }
+  }
+
+  setupPost() {
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    const c = this.composer = new EffectComposer(this.renderer, rt);
+    c.addPass(new RenderPass(this.scene, this.camera));
+    this.ao = new GTAOPass(this.scene, this.camera, 1, 1);
+    this.ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.5, scale: 1.1, samples: 12 });
+    this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+    this.ao.blendIntensity = 0.9;
+    // transparent effects (light shafts, dust, decals) must not write into the AO normal/depth pass
+    const aoRender = this.ao.render.bind(this.ao), hidden = [];
+    this.ao.render = (...a) => {
+      hidden.length = 0;
+      this.scene.traverseVisible((o) => { if (o.material && o.material.transparent && !o.material.isLineBasicMaterial) hidden.push(o); });
+      for (const o of hidden) o.visible = false;
+      aoRender(...a);
+      for (const o of hidden) o.visible = true;
+    };
+    c.addPass(this.ao);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.5, 0.88);
+    c.addPass(this.bloom);
+    c.addPass(new OutputPass());
+    this.grade = new ShaderPass(GradeShader);
+    c.addPass(this.grade);
+  }
+
+  // high: AO + bloom + soft shadows, medium: bloom, low: plain render at lower resolution
+  setQuality(q) {
+    this.quality = q;
+    this.ao.enabled = q === 'high';
+    this.bloom.enabled = q !== 'low';
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'high' ? 1.5 : q === 'medium' ? 1.25 : 1));
+    this.renderer.shadowMap.type = q === 'low' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.resize();
+  }
+
+  render() {
+    if (this.quality === 'low') this.renderer.render(this.scene, this.camera);
+    else this.composer.render();
+  }
+
+  // Drop quality once if the frame rate stays low.
+  watchFps(dt) {
+    if (this.settings.qualityLocked || this.quality === 'low') return;
+    const w = this.fpsW ||= { t: 0, n: 0 };
+    w.t += dt; w.n++;
+    if (w.t < 6) return;
+    const fps = w.n / w.t; w.t = 0; w.n = 0;
+    if (fps < 32) {
+      const next = this.quality === 'high' ? 'medium' : 'low';
+      this.setQuality(next); this.settings.quality = next; this.onQuality?.(next);
+      this.ui.toast(`Graphics set to ${next} to keep things smooth. Change it in Settings.`, '#cfd3d6');
+    }
   }
 
   makeViewmodels() {
@@ -91,13 +176,31 @@ export class Game {
 
   particlePool() {
     const g = new THREE.BoxGeometry(0.05, 0.05, 0.05);
-    this.sparkMat = new THREE.MeshBasicMaterial({ color: '#ffd36b' });
+    // sparks are brighter than white so the bloom pass makes them glow
+    this.sparkMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.2, 1.1), toneMapped: false });
+    this.hitLight = new THREE.PointLight('#ffb35a', 0, 5, 2); this.scene.add(this.hitLight);
+    const dot = TX.softDot();
+    this.puffs = [];
+    for (let i = 0; i < 40; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: '#b9b0a2', transparent: true, depthWrite: false, opacity: 0 }));
+      sp.visible = false; this.scene.add(sp); this.puffs.push({ sp, v: new THREE.Vector3(), life: 0, max: 1 });
+    }
+    this.puffIdx = 0;
     for (let i = 0; i < 160; i++) {
       const m = new THREE.Mesh(g, this.sparkMat); m.visible = false; this.scene.add(m);
       this.particles.push({ m, v: new THREE.Vector3(), life: 0 });
     }
     this.pIdx = 0;
   }
+  puff(pos, n = 6, size = 0.6, color = '#b9b0a2') {
+    for (let i = 0; i < n; i++) {
+      const p = this.puffs[this.puffIdx = (this.puffIdx + 1) % this.puffs.length];
+      p.sp.material.color.set(color); p.sp.position.copy(pos).add(new THREE.Vector3(rand(-0.2, 0.2), rand(-0.1, 0.2), rand(-0.2, 0.2)));
+      p.v.set(rand(-0.8, 0.8), rand(0.2, 0.9), rand(-0.8, 0.8)); p.size = size * rand(0.7, 1.3);
+      p.life = p.max = rand(0.7, 1.3); p.sp.visible = true;
+    }
+  }
+  flashAt(pos, k = 1) { this.hitLight.position.copy(pos); this.hitLight.intensity = 6 * k; }
   burst(pos, n, color, speed = 4, size = 1) {
     for (let i = 0; i < n; i++) {
       const p = this.particles[this.pIdx = (this.pIdx + 1) % this.particles.length];
@@ -207,7 +310,7 @@ export class Game {
         }
       }
     }
-    this.burst(pos, 14, color, 5, 1.4); this.burst(pos, 10, null, 6);
+    this.burst(pos, 14, color, 5, 1.4); this.burst(pos, 14, null, 7); this.puff(pos, 8, 0.9); this.flashAt(pos, 1.6);
     sfx.smash(); this.addShake(0.35);
   }
 
@@ -263,6 +366,7 @@ export class Game {
 
   updateDoor(dt) {
     this.updateTruck(dt);
+    this.W.atmos.update(this.time, dt);
     const docked = this.truckS.mode === 'docked';
     const want = docked && (this.spawnQueue.length > 0 || this.doorTimer > 0);
     if (this.spawnQueue.length === 0 && this.doorTimer > 0) this.doorTimer -= dt;
@@ -277,7 +381,7 @@ export class Game {
         this.spawnAcc -= 0.14;
         const id = this.spawnQueue.shift();
         const p = new THREE.Vector3(BAY_DOOR.x + rand(-1.6, 1.6), 2.0 + DEFS[id].size[1] / 2, ROOM.z0 - 2.0);
-        this.spawnObj(id, p, new THREE.Vector3(rand(-1.2, 1.2), 1.5, rand(7, 10)));
+        this.spawnObj(id, p, new THREE.Vector3(rand(-2.2, 2.2), 2, rand(8, 12.5)));
         if (!this.spawnQueue.length) this.doorTimer = 3;
       }
     }
@@ -401,6 +505,8 @@ export class Game {
     if (!busy) return;
     const head = m.queue[0];
     m.t += dt;
+    if (Math.random() < dt * 3) this.puff(tmpV2.set(m.x + rand(-1, 1), 1.4, m.z + rand(-1, 1)), 1, 0.9, '#9d958a');
+    if (Math.random() < dt * 6) this.burst(tmpV2.set(m.x + rand(-1, 1), 1.0, m.z + rand(-1, 1)), 2, null, 4, 0.6);
     if (Math.random() < dt * 20) this.burst(tmpV.set(m.x + (Math.random() - 0.5) * 2, 1.0, m.z + (Math.random() - 0.5) * 2), 1, head.color, 3);
     const need = S.shredTime(this.s) * (1 + DEFS[head.id].mass / 25);
     if (m.t >= need) {
@@ -546,7 +652,7 @@ export class Game {
   }
 
   damage(e, dmg, point) {
-    e.hp -= dmg; e.punch = 1;
+    e.hp -= dmg; e.punch = 1; this.ui.hitMarker();
     this.camera.getWorldDirection(tmpV);
     const imp = new CANNON.Vec3(tmpV.x, tmpV.y + 0.3, tmpV.z).scale(Math.min(3, dmg * 0.25));
     e.body.applyImpulse(imp, new CANNON.Vec3(point.x, point.y, point.z));
@@ -555,8 +661,8 @@ export class Game {
     const kids = []; e.mesh.traverse((o) => { if (o.isMesh) kids.push(o); });
     const k = kids[Math.floor(Math.random() * kids.length)];
     if (k && kids.length > 1) { k.position.x += rand(-0.02, 0.02); k.position.y += rand(-0.02, 0.02); k.rotation.z += rand(-0.15, 0.15); }
-    if (TOOLS[this.s.tool].kind === 'beam') { sfx.cut(); this.burst(point, 3, null, 5, 0.7); }
-    else { sfx.hit(true); this.burst(point, 7, null, 4); this.addShake(0.15); }
+    if (TOOLS[this.s.tool].kind === 'beam') { sfx.cut(); this.burst(point, 4, null, 6, 0.7); this.flashAt(point, 0.8); }
+    else { sfx.hit(true); this.burst(point, 8, null, 5); this.puff(point, 2, 0.35); this.flashAt(point, 1); this.addShake(0.15); }
     if (e.hp <= 0) this.breakEnt(e, true, tmpV.clone());
   }
 
@@ -791,6 +897,13 @@ export class Game {
       if (p.m.position.y < 0.03) { p.m.position.y = 0.03; p.v.multiplyScalar(0.4); p.v.y *= -0.3; }
       if (p.life <= 0) p.m.visible = false;
     }
+    for (const p of this.puffs) if (p.life > 0) {
+      p.life -= dt; const k = 1 - p.life / p.max;
+      p.sp.position.addScaledVector(p.v, dt); p.v.multiplyScalar(0.96);
+      p.sp.scale.setScalar(p.size * (0.4 + k * 1.4)); p.sp.material.opacity = 0.45 * (1 - k);
+      if (p.life <= 0) p.sp.visible = false;
+    }
+    this.hitLight.intensity *= Math.exp(-dt * 14);
     // viewmodel swing
     this.swingT = Math.max(0, this.swingT - dt * 4);
     const sw = Math.sin(this.swingT * Math.PI);
@@ -803,7 +916,7 @@ export class Game {
       if (S.units(this.s.storage)) { const v = S.sellBag(this.s, 'storage'); sfx.sell(false); this.ui.toast(`Exchange link sold storage for ${fmtMoney(v)}`, '#7fd17a', true); this.ui.cashPop(v); }
     }
     if ((this.saveT += dt) > 20) { this.saveT = 0; this.save(); }
-    if (!this.noRender) this.renderer.render(this.scene, this.camera);
+    if (!this.noRender) { this.render(); this.watchFps(dt); }
     this.ui.frame(this);
   }
 

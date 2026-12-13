@@ -7,7 +7,7 @@ import { loadModels } from './assets.js';
 
 const $ = (id) => document.getElementById(id);
 const SET_KEY = 'lastshift.settings.v1';
-const settings = { sens: 1, fov: 75, shake: true, bob: true, invert: false, vol: 0.5 };
+const settings = { sens: 1, fov: 75, shake: true, bob: true, invert: false, vol: 0.5, quality: 'high', qualityLocked: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch { /* defaults */ }
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch { /* ignore */ } };
 
@@ -23,6 +23,7 @@ let game;
 try { game = new Game(canvas, ui, settings); }
 catch (err) { $('fatal').classList.add('on'); $('fatal').querySelector('p').textContent = 'This browser could not start WebGL: ' + err.message; throw err; }
 ui.attach(game);
+game.onQuality = () => saveSettings();
 window.__game = game; // handy for debugging and automated tests
 
 let saved = null;
@@ -67,11 +68,13 @@ $('btnSaveQuit').addEventListener('click', () => { game.save(); location.reload(
 
 // Settings
 function syncSettings() {
-  $('sSens').value = settings.sens; $('sFov').value = settings.fov; $('sVol').value = settings.vol;
+  $('sQual').value = settings.quality; $('sSens').value = settings.sens; $('sFov').value = settings.fov; $('sVol').value = settings.vol;
   $('sShake').checked = settings.shake; $('sBob').checked = settings.bob; $('sInvert').checked = settings.invert;
   $('vSens').textContent = settings.sens.toFixed(2); $('vFov').textContent = settings.fov; $('vVol').textContent = Math.round(settings.vol * 100) + '%';
 }
-$('settings').addEventListener('input', () => {
+$('sQual').addEventListener('change', () => { settings.quality = $('sQual').value; settings.qualityLocked = true; game.setQuality(settings.quality); saveSettings(); });
+$('settings').addEventListener('input', (e) => {
+  if (e.target.id === 'sQual') return;
   settings.sens = +$('sSens').value; settings.fov = +$('sFov').value; settings.vol = +$('sVol').value;
   settings.shake = $('sShake').checked; settings.bob = $('sBob').checked; settings.invert = $('sInvert').checked;
   game.setFov(settings.fov); setVolume(settings.vol); syncSettings(); saveSettings();
@@ -138,12 +141,15 @@ let last = performance.now(), ang = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!started) {
-    ang += dt * 0.05;
-    game.camera.position.set(Math.sin(ang) * 9 + 2, 4.2, Math.cos(ang) * 6 + 4);
-    game.camera.lookAt(-6, 1, -7);
-    game.renderer.render(game.scene, game.camera);
+    // slow dolly across the warehouse toward the bay door
+    ang += dt * 0.035;
+    const k = (Math.sin(ang) + 1) / 2;
+    game.camera.position.set(4 - k * 6, 2.2 + k * 1.2, 10 - k * 4);
+    game.camera.lookAt(-10 + k * 2, 1.8, -12);
+    game.W.atmos.update(now / 1000, dt);
+    game.render();
   } else if (!ui.anyOpen() && !game.hold) game.update(dt); // hold: tests step the game themselves
-  else game.renderer.render(game.scene, game.camera);
+  else game.render();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -59,8 +59,7 @@ r = await page.evaluate(() => {
   g.placeMachine('shredder', 10.5, -7.5, 0);
   // conveyors at z=-5 and -3 pointing -z (rot 2) into the shredder's south face
   g.placeMachine('conveyor', 10.5, -5, 2); g.placeMachine('conveyor', 10.5, -3, 2);
-  const e = g.ents.find((x) => x.def.mass < 20);
-  e.body.position.set(10.5, 1.0, -2.6); e.body.velocity.set(0, 0, 0); e.body.wakeUp();
+  const e = g.spawnObj('computer', { x: 10.5, y: 1.2, z: -2.6 });
   g.player.x = 6; g.player.z = 0; g.player.yaw = -0.9; g.player.pitch = -0.3;
   return { id: e.id, storage: Object.keys(g.s.storage).length };
 });
@@ -71,7 +70,7 @@ r = await page.evaluate(() => { const g = window.__game; return { shredded: g.s.
 ok(r.shredded >= 1 && Object.keys(r.storage).length > 0, `conveyor fed the shredder: storage ${JSON.stringify(r.storage)}`);
 
 // Feeder lifts objects onto the belt.
-r = await page.evaluate(() => { const g = window.__game; g.buy('feeder'); g.placeMachine('feeder', 10.5, -0.5, 2); const e = g.ents.find((x) => x.def.mass < 20 && !x.lifting); e.body.position.set(13, 0.5, 2); return g.s.story.shredded; });
+r = await page.evaluate(() => { const g = window.__game; g.buy('feeder'); g.placeMachine('feeder', 10.5, -1.5, 2); const e = g.ents.find((x) => x.def.mass < 20 && !x.lifting); e.body.position.set(13, 0.5, 2); return g.s.story.shredded; });
 const shBefore = r;
 await step(10);
 r = await page.evaluate(() => window.__game.s.story.shredded);
